@@ -5,7 +5,7 @@
  * the name and picture when "Add to Home Screen" is tapped, so they're applied to the page
  * as soon as they're chosen.
  */
-import { cleanAppName, DEFAULT_APP_NAME, nameFromSearch, searchForName } from '../domain/identity.js';
+import { addressWithName, cleanAppName, DEFAULT_APP_NAME, nameFromSearch } from '../domain/identity.js';
 import { getButton, getElement, getImage, getInput } from './dom.js';
 import { cropToSquare } from './photos.js';
 
@@ -16,6 +16,8 @@ const ICON_SIZE_PX = 180;
 const DEFAULT_ICON = 'icons/apple-touch-icon.png';
 const DEFAULT_FAVICON = 'icons/favicon-64.png';
 const STANDALONE_QUERY = '(display-mode: standalone)';
+// Survives the reload after saving, so the confirmation still shows.
+const JUST_SAVED_KEY = 'stash.justSaved';
 
 /**
  * @param {string} key
@@ -49,17 +51,28 @@ export function appName() {
 }
 
 /**
+ * In Safari, makes sure the page was loaded from an address carrying the chosen name, so
+ * the Home Screen app opens with it (see NAME_PARAM). iPhone takes the app's address from
+ * the page as it was loaded, so this reloads rather than just rewriting the address bar.
+ * @returns {boolean} Whether the page is reloading.
+ */
+function loadFromNamedAddress() {
+  if (isInstalled()) return false;
+  const wanted = addressWithName(location.pathname, location.search, location.hash, appName());
+  if (wanted === `${location.pathname}${location.search}${location.hash}`) return false;
+  location.replace(wanted);
+  return true;
+}
+
+/**
  * Puts the chosen name and picture on the page, where the browser reads them from when
  * the app is added to the Home Screen.
  */
 function applyToPage() {
-  const name = appName();
   const icon = read(ICON_KEY);
-  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', name);
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', appName());
   document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', icon || DEFAULT_ICON);
   document.querySelector('link[rel="icon"]')?.setAttribute('href', icon || DEFAULT_FAVICON);
-  // The address carries the name, so the Home Screen app opens with it (see NAME_PARAM).
-  if (!isInstalled()) history.replaceState(history.state, '', `${location.pathname}${searchForName(name)}${location.hash}`);
 }
 
 /**
@@ -80,6 +93,9 @@ function adoptNameFromAddress() {
  * @param {{ onChange: () => void }} options onChange runs after the name changes, to redraw titles.
  */
 export function setupPersonalize({ onChange }) {
+  const section = /** @type {HTMLDetailsElement} */ (getElement('personalize-section'));
+  const nameHint = getElement('name-hint');
+  const hintInput = getInput('name-hint-input');
   const nameInput = getInput('app-name');
   const preview = getImage('icon-preview');
   const iconInput = getInput('icon-input');
@@ -99,6 +115,20 @@ export function setupPersonalize({ onChange }) {
   function setStatus(text, isError = false) {
     status.textContent = text;
     status.classList.toggle('status--error', isError);
+  }
+
+  /**
+   * The installed app can't see the name given to its Home Screen icon. If none arrived,
+   * it asks once, so the title inside the app can match.
+   */
+  function updateNameHint() {
+    nameHint.hidden = !(isInstalled() && !read(NAME_KEY));
+  }
+
+  /** @param {string} name */
+  function saveName(name) {
+    // The default is saved too, so a name carried in the address isn't picked up again later.
+    write(NAME_KEY, cleanAppName(name) || DEFAULT_APP_NAME);
   }
 
   function showSaved() {
@@ -137,21 +167,60 @@ export function setupPersonalize({ onChange }) {
 
   saveButton.addEventListener('click', () => {
     try {
-      // The default is saved too, so a name carried in the address isn't picked up again later.
-      write(NAME_KEY, cleanAppName(nameInput.value) || DEFAULT_APP_NAME);
+      saveName(nameInput.value);
       if (pendingIcon !== null) write(ICON_KEY, pendingIcon);
     } catch (error) {
       console.error('Could not save personalization', error);
       setStatus('Couldn’t save on this device. Try a different picture.', true);
       return;
     }
+    try {
+      sessionStorage.setItem(JUST_SAVED_KEY, '1');
+    } catch (error) {
+      console.warn('Could not note the save', error);
+    }
+    if (loadFromNamedAddress()) return;
+    sessionStorage.removeItem(JUST_SAVED_KEY);
     applyToPage();
     showSaved();
+    updateNameHint();
     onChange();
     setStatus('Saved.');
   });
 
+  /** @param {string} name */
+  function saveFromHint(name) {
+    try {
+      saveName(name);
+    } catch (error) {
+      console.error('Could not save the app name', error);
+      return;
+    }
+    applyToPage();
+    showSaved();
+    updateNameHint();
+    onChange();
+  }
+  nameHint.addEventListener('submit', (event) => {
+    event.preventDefault();
+    if (cleanAppName(hintInput.value)) saveFromHint(hintInput.value);
+    else hintInput.focus();
+  });
+  getButton('name-hint-keep').addEventListener('click', () => saveFromHint(DEFAULT_APP_NAME));
+
   adoptNameFromAddress();
+  if (loadFromNamedAddress()) return;
   applyToPage();
   showSaved();
+  updateNameHint();
+  try {
+    if (sessionStorage.getItem(JUST_SAVED_KEY)) {
+      sessionStorage.removeItem(JUST_SAVED_KEY);
+      section.open = true;
+      setStatus('Saved.');
+      section.scrollIntoView({ block: 'start' });
+    }
+  } catch (error) {
+    console.warn('Could not read the save note', error);
+  }
 }

@@ -52,6 +52,14 @@
     <p class="error-banner" id="app-error" role="alert" hidden></p>
 
     <section id="home-view" aria-label="Stash lists">
+      <form class="reminder name-hint" id="name-hint" hidden novalidate>
+        <label for="name-hint-input">Named this app something else on your Home Screen? Type it here so it shows inside the app too.</label>
+        <div class="name-hint-row">
+          <input id="name-hint-input" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="e.g. Pantry">
+          <button type="submit" class="button--primary">Save</button>
+        </div>
+        <button type="button" class="button--link" id="name-hint-keep">Keep “Stash”</button>
+      </form>
       <p class="reminder" id="backup-reminder" hidden>
         <span id="backup-reminder-text"></span>
         <button type="button" class="button--link" id="backup-reminder-button">Back up now</button>

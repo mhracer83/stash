@@ -24,12 +24,20 @@ export function cleanAppName(text) {
 export const nameFromSearch = (search) => cleanAppName(new URLSearchParams(search).get(NAME_PARAM));
 
 /**
- * @param {string} name
- * @returns {string} The query string to carry it, or '' for the default name.
+ * @param {string} pathname
+ * @param {string} search
+ * @param {string} hash
+ * @param {string} appName
+ * @returns {string} The same address carrying the name (or none, for the default), with
+ *   anything else in it kept.
  */
-export function searchForName(name) {
-  const cleaned = cleanAppName(name);
-  return cleaned && cleaned !== DEFAULT_APP_NAME ? `?${new URLSearchParams({ [NAME_PARAM]: cleaned })}` : '';
+export function addressWithName(pathname, search, hash, appName) {
+  const params = new URLSearchParams(search);
+  const cleaned = cleanAppName(appName);
+  if (cleaned && cleaned !== DEFAULT_APP_NAME) params.set(NAME_PARAM, cleaned);
+  else params.delete(NAME_PARAM);
+  const query = params.toString();
+  return `${pathname}${query ? `?${query}` : ''}${hash}`;
 }
 
 /**
