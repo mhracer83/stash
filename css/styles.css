@@ -239,23 +239,63 @@ dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 .photo-viewer img { display: block; max-width: 96vw; max-height: 86dvh; margin: 0 auto; border-radius: 8px; }
 .photo-viewer p { margin: 8px 0 0; font-size: 14px; }
 
-/* Printout: only the table, in black on white. */
+/* Printout: a clean inventory report — title block, ruled table, framed pictures. */
 #print-view { display: none; }
 @media print {
-  @page { margin: 0.5in; }
-  body { background: #fff; color: #000; font-size: 11pt; }
+  @page {
+    size: letter;
+    margin: 0.55in 0.5in 0.6in;
+    /* Page numbers where the browser supports page margin boxes; ignored elsewhere. */
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt system-ui, sans-serif; color: #8a9196; }
+  }
+  body { background: #fff; color: #1d2124; font: 10pt/1.4 var(--font-body); }
   body > :not(#print-view) { display: none !important; }
-  #print-view { display: block; }
-  #print-view h1 { font-size: 20pt; margin: 0 0 2pt; }
-  .print-meta { margin: 0 0 10pt; color: #444; }
-  #print-view table { width: 100%; border-collapse: collapse; }
-  #print-view thead { display: table-header-group; }
-  #print-view tr { break-inside: avoid; }
-  #print-view th, #print-view td { border: 1px solid #888; padding: 6pt; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-  #print-view th { background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .print-photo { width: 1.6in; }
-  .print-photo img { display: block; width: 1.5in; height: 1.5in; object-fit: contain; }
-  .print-no-photo { color: #777; font-size: 9pt; }
-  .print-text { white-space: pre-wrap; }
-  #print-view td div.print-text { margin-top: 3pt; }
+  #print-view { display: block; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  .print-header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24pt; padding-bottom: 9pt; border-bottom: 3pt solid #0f6e63; }
+  .print-kicker { margin: 0 0 3pt; font-size: 7.5pt; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #0f6e63; }
+  .print-header h1 { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: 26pt; line-height: 1.05; font-weight: 700; letter-spacing: -0.01em; }
+  .print-meta { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-size: 8.5pt; color: #5d666d; line-height: 1.5; }
+  .print-count { font-size: 11pt; font-weight: 700; color: #1d2124; }
+
+  .print-table { width: 100%; border-collapse: collapse; margin-top: 4pt; }
+  .print-table thead { display: table-header-group; }
+  .print-table tr { break-inside: avoid; }
+  .print-table th {
+    padding: 9pt 8pt 6pt;
+    text-align: left;
+    font-size: 7pt;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #5d666d;
+    border-bottom: 1pt solid #c9c3b6;
+  }
+  .print-table td { padding: 9pt 8pt; vertical-align: top; border-bottom: 0.75pt solid #e6e1d8; overflow-wrap: anywhere; }
+  .print-table tbody tr:nth-child(even) td { background: #faf8f3; }
+
+  .print-table .print-number { width: 0.32in; padding-right: 0; font-weight: 700; color: #a3a9ad; font-variant-numeric: tabular-nums; }
+  .print-table .print-photo { width: 1.5in; }
+  .print-frame {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35in;
+    height: 1.35in;
+    border-radius: 7pt;
+    border: 0.75pt solid #e1dbd0;
+    background: #f3f0ea;
+    overflow: hidden;
+  }
+  .print-frame img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .print-frame--empty { border-style: dashed; background: #fff; font-size: 7.5pt; color: #a3a9ad; }
+  .print-table .print-item { width: 2.3in; }
+  .print-name { font-size: 11.5pt; font-weight: 700; line-height: 1.25; }
+  .print-description { margin-top: 3pt; color: #444c52; white-space: pre-wrap; }
+  .print-table .print-serial { width: 1.2in; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 9pt; letter-spacing: 0.02em; }
+  .print-notes { white-space: pre-wrap; color: #2c3236; }
+  .print-table .print-empty { color: #c2c7ca; font-family: inherit; }
+  .print-table th.print-serial { font-family: inherit; font-size: 7pt; letter-spacing: 0.12em; }
+
+  .print-footer { display: flex; justify-content: space-between; margin-top: 10pt; padding-top: 6pt; border-top: 0.75pt solid #e6e1d8; font-size: 7.5pt; letter-spacing: 0.04em; color: #8a9196; }
 }

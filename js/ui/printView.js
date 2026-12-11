@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The printout: a table of a list's items with their pictures. Built into a section that
+ * The printout: a list's items as a table with their pictures. Built into a section that
  * only shows when printing, then handed to the browser's print dialog (on iPhone that
  * also offers saving as a PDF).
  */
@@ -12,24 +12,41 @@ import { thumbnailUrl } from './photos.js';
 /** @typedef {import('../domain/items.js').Item} Item */
 /** @typedef {import('../domain/lists.js').StashList} StashList */
 
-const COLUMNS = ['Picture', 'Item', 'Serial number', 'Notes'];
+const COLUMNS = [
+  { title: '#', className: 'print-number' },
+  { title: 'Picture', className: 'print-photo' },
+  { title: 'Item', className: 'print-item' },
+  { title: 'Serial no.', className: 'print-serial' },
+  { title: 'Notes', className: 'print-notes' },
+];
+
+/**
+ * @param {string} text
+ * @param {string} className
+ * @returns {HTMLTableCellElement} The text, or a faint dash when there's none.
+ */
+const textCell = (text, className) =>
+  text ? createElement('td', { className, text }) : createElement('td', { className: `${className} print-empty`, text: '—' });
 
 /**
  * @param {Item} item
+ * @param {number} index
  * @returns {Promise<HTMLTableRowElement>}
  */
-async function renderRow(item) {
+async function renderRow(item, index) {
   const url = item.photoId ? await thumbnailUrl(item.photoId) : null;
-  const picture = url ? createElement('img', { attributes: { src: url, alt: '' } }) : createElement('span', { className: 'print-no-photo', text: 'No picture' });
-  const name = createElement('td', {}, [
-    createElement('strong', { text: item.name }),
-    ...(item.description ? [createElement('div', { className: 'print-text', text: item.description })] : []),
-  ]);
+  const picture = url
+    ? createElement('span', { className: 'print-frame' }, [createElement('img', { attributes: { src: url, alt: '' } })])
+    : createElement('span', { className: 'print-frame print-frame--empty', text: 'No picture' });
   return createElement('tr', {}, [
+    createElement('td', { className: 'print-number', text: String(index + 1) }),
     createElement('td', { className: 'print-photo' }, [picture]),
-    name,
-    createElement('td', { text: item.serial }),
-    createElement('td', { className: 'print-text', text: item.notes }),
+    createElement('td', { className: 'print-item' }, [
+      createElement('div', { className: 'print-name', text: item.name }),
+      ...(item.description ? [createElement('div', { className: 'print-description', text: item.description })] : []),
+    ]),
+    textCell(item.serial, 'print-serial'),
+    textCell(item.notes, 'print-notes'),
   ]);
 }
 
@@ -41,12 +58,26 @@ async function renderRow(item) {
 export async function printList(list, items) {
   const section = getElement('print-view');
   const rows = await Promise.all(sortItems(items, 'name').map(renderRow));
+  const withPictures = items.filter((item) => item.photoId).length;
   section.replaceChildren(
-    createElement('h1', { text: list.name }),
-    createElement('p', { className: 'print-meta', text: `${plural(items.length, 'item')} · Printed ${formatShortDate(new Date())}` }),
-    createElement('table', {}, [
-      createElement('thead', {}, [createElement('tr', {}, COLUMNS.map((title) => createElement('th', { text: title })))]),
+    createElement('header', { className: 'print-header' }, [
+      createElement('div', {}, [
+        createElement('p', { className: 'print-kicker', text: 'Stash inventory' }),
+        createElement('h1', { text: list.name }),
+      ]),
+      createElement('div', { className: 'print-meta' }, [
+        createElement('span', { className: 'print-count', text: plural(items.length, 'item') }),
+        createElement('span', { text: `${withPictures} with ${withPictures === 1 ? 'a picture' : 'pictures'}` }),
+        createElement('span', { text: `Printed ${formatShortDate(new Date())}` }),
+      ]),
+    ]),
+    createElement('table', { className: 'print-table' }, [
+      createElement('thead', {}, [createElement('tr', {}, COLUMNS.map(({ title, className }) => createElement('th', { className, text: title })))]),
       createElement('tbody', {}, rows),
+    ]),
+    createElement('footer', { className: 'print-footer' }, [
+      createElement('span', { text: `${list.name} · ${plural(items.length, 'item')}` }),
+      createElement('span', { text: 'End of list' }),
     ]),
   );
   // Pictures must be decoded first, or the page can print with blank boxes.
