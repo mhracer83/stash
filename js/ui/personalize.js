@@ -134,12 +134,13 @@ export function setupPersonalize({ onChange }) {
   function showSaved() {
     const icon = read(ICON_KEY);
     nameInput.value = appName() === DEFAULT_APP_NAME ? '' : appName();
+    nameInput.placeholder = appName();
     preview.src = icon || DEFAULT_ICON;
     resetButton.hidden = !icon;
     pendingIcon = null;
     nextStep.textContent = isInstalled()
-      ? 'The name below shows inside the app right away. Your Home Screen icon and its label were fixed when Stash was added; to change them, back up all lists, remove Stash from the Home Screen, open the site in Safari, personalize it there, add it again, then restore your backup.'
-      : 'After saving, tap Share, then “Add to Home Screen”. iPhone uses this name and picture for the icon. If Stash is already on your Home Screen, remove it first (back up your lists before you do).';
+      ? `The name below shows inside the app right away. Your Home Screen icon and its label were fixed when ${appName()} was added; to change them, back up all lists, remove ${appName()} from the Home Screen, open the site in Safari, personalize it there, add it again, then restore your backup.`
+      : `After saving, tap Share, then “Add to Home Screen”. iPhone uses this name and picture for the icon. If ${appName()} is already on your Home Screen, remove it first (back up your lists before you do).`;
   }
 
   iconInput.addEventListener('change', async () => {

@@ -38,5 +38,5 @@ test('an address already carrying the name is left alone, so the page reloads on
 
 test('printKicker labels the printout', () => {
   assert.equal(printKicker('Stash'), 'Stash inventory');
-  assert.equal(printKicker('Pantry'), 'Pantry');
+  assert.equal(printKicker('Pantry'), 'Pantry inventory');
 });

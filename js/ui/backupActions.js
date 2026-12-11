@@ -10,6 +10,7 @@ import { base64ToBlob, blobToBase64 } from '../domain/photoData.js';
 import { loadAllPhotos, loadCatalog, saveChanges } from './database.js';
 import { getButton, getDialog, getElement } from './dom.js';
 import { saveFile } from './files.js';
+import { appName } from './personalize.js';
 
 /** @typedef {import('../domain/lists.js').StashList} StashList */
 /** @typedef {import('../domain/backup.js').EncodedPhoto} EncodedPhoto */
@@ -150,7 +151,7 @@ export function createBackupActions() {
         console.error('Could not read backup', error);
         backup = null;
       }
-      if (!backup) throw new Error('That file isn’t a Stash backup, or it was made by a different version of Stash.');
+      if (!backup) throw new Error(`That file isn’t a ${appName()} backup, or it was made by a different version of ${appName()}.`);
       try {
         const plan = planImport(await loadCatalog(), backup);
         const photosById = new Map(backup.photos.map((photo) => [photo.id, photo]));

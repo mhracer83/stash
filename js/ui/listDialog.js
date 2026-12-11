@@ -2,6 +2,7 @@
 /** The small dialog for naming a new list or renaming one. */
 import { validateListName } from '../domain/lists.js';
 import { getButton, getDialog, getElement, getForm, getInput } from './dom.js';
+import { appName } from './personalize.js';
 
 /** @typedef {import('../domain/lists.js').StashList} StashList */
 
@@ -24,7 +25,7 @@ export function createListDialog({ getLists, onSubmit }) {
   /** @param {StashList | null} list */
   function open(list) {
     renaming = list;
-    title.textContent = list ? 'Rename list' : 'New stash list';
+    title.textContent = list ? 'Rename list' : `New ${appName()} list`;
     saveButton.textContent = list ? 'Save' : 'Create';
     input.value = list?.name ?? '';
     status.textContent = '';

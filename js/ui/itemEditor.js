@@ -3,6 +3,7 @@
 import { createItem, updateItem, validateFields } from '../domain/items.js';
 import { loadPhoto } from './database.js';
 import { getButton, getDialog, getElement, getForm, getImage, getInput, getTextArea } from './dom.js';
+import { appName } from './personalize.js';
 import { makePhoto, thumbnailUrl } from './photos.js';
 
 /** @typedef {import('../domain/items.js').Item} Item */
@@ -25,7 +26,7 @@ import { makePhoto, thumbnailUrl } from './photos.js';
  */
 const describeSaveError = (error) =>
   error instanceof Error && error.name === 'QuotaExceededError'
-    ? 'This device is out of room for Stash. Try freeing up space on the device.'
+    ? `This device is out of room for ${appName()}. Try freeing up space on the device.`
     : 'Couldn’t save. Please try again.';
 
 /**

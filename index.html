@@ -36,7 +36,7 @@
         <summary>How to use it</summary>
         <ol>
           <li><b>Want your own name or picture for the icon?</b> Set them under <b>Personalize</b> below before adding it to your Home Screen.</li>
-          <li><b>Add it to your Home Screen first.</b> On iPhone, tap Share, then “Add to Home Screen”, and open Stash from there from now on. The Home Screen app keeps its own data, separate from Safari.</li>
+          <li><b>Add it to your Home Screen first.</b> On iPhone, tap Share, then “Add to Home Screen”, and open <span class="app-name">Stash</span> from there from now on. The Home Screen app keeps its own data, separate from Safari.</li>
           <li>Tap <b>New list</b> and name it, e.g. Jewelry or Food storage. Make as many lists as you like.</li>
           <li>Open a list and tap <b>Add item</b>. Give it a name; a description, serial number, notes and a picture are optional.</li>
           <li><b>Print</b> a list as a table with pictures, or save it as a PDF from the print screen.</li>
@@ -58,7 +58,7 @@
           <input id="name-hint-input" maxlength="30" autocomplete="off" enterkeyhint="done" placeholder="e.g. Pantry">
           <button type="submit" class="button--primary">Save</button>
         </div>
-        <button type="button" class="button--link" id="name-hint-keep">Keep “Stash”</button>
+        <button type="button" class="button--link" id="name-hint-keep">Keep “<span class="app-name">Stash</span>”</button>
       </form>
       <p class="reminder" id="backup-reminder" hidden>
         <span id="backup-reminder-text"></span>
@@ -66,7 +66,7 @@
       </p>
       <ul class="card-list" id="stash-lists"></ul>
       <div class="empty-state" id="no-lists" hidden>
-        <p><b>No stash lists yet.</b></p>
+        <p><b>No <span class="app-name">Stash</span> lists yet.</b></p>
         <p>Tap <b>New list</b> to start one, e.g. Jewelry, Food storage or Tools.</p>
       </div>
 
@@ -126,7 +126,7 @@
 
 <dialog id="list-dialog" class="small-dialog" aria-labelledby="list-dialog-title">
   <form id="list-form" novalidate>
-    <h2 id="list-dialog-title">New stash list</h2>
+    <h2 id="list-dialog-title">New <span class="app-name">Stash</span> list</h2>
     <label for="list-name">Name</label>
     <input id="list-name" autocomplete="off" enterkeyhint="done" placeholder="e.g. Jewelry">
     <p class="status status--error" id="list-dialog-status" role="alert"></p>

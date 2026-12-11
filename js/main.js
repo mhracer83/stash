@@ -116,6 +116,8 @@ function render() {
   el.listView.hidden = !list;
   el.backButton.hidden = !list;
   const name = appName();
+  for (const spot of document.querySelectorAll('.app-name')) spot.textContent = name;
+  el.homeView.setAttribute('aria-label', `${name} lists`);
   el.title.textContent = list ? list.name : name;
   document.title = list ? `${list.name} · ${name}` : name;
   el.primaryAction.textContent = list ? '+ Add item' : '+ New list';
@@ -300,9 +302,9 @@ el.sort.addEventListener('change', () => {
 el.search.addEventListener('input', render);
 
 reload().catch((error) => {
-  console.error('Could not open Stash', error);
+  console.error('Could not open the app', error);
   el.primaryAction.disabled = true;
-  el.error.textContent = 'Stash can’t store data in this browser. If you’re in a private browsing window, open it in a normal one.';
+  el.error.textContent = `${appName()} can’t store data in this browser. If you’re in a private browsing window, open it in a normal one.`;
   el.error.hidden = false;
 });
 

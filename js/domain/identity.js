@@ -44,4 +44,4 @@ export function addressWithName(pathname, search, hash, appName) {
  * @param {string} appName
  * @returns {string} The small label above a printed list's title.
  */
-export const printKicker = (appName) => (appName === DEFAULT_APP_NAME ? 'Stash inventory' : appName);
+export const printKicker = (appName) => `${appName} inventory`;
