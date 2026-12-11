@@ -39,9 +39,3 @@ export function addressWithName(pathname, search, hash, appName) {
   const query = params.toString();
   return `${pathname}${query ? `?${query}` : ''}${hash}`;
 }
-
-/**
- * @param {string} appName
- * @returns {string} The small label above a printed list's title.
- */
-export const printKicker = (appName) => `${appName} inventory`;

@@ -1,7 +1,7 @@
 // @ts-check
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressWithName, cleanAppName, MAX_APP_NAME_LENGTH, nameFromSearch, printKicker } from '../js/domain/identity.js';
+import { addressWithName, cleanAppName, MAX_APP_NAME_LENGTH, nameFromSearch } from '../js/domain/identity.js';
 
 test('cleanAppName tidies and shortens', () => {
   assert.equal(cleanAppName('  Mom’s   Jewelry \n'), 'Mom’s Jewelry');
@@ -34,9 +34,4 @@ test('an address already carrying the name is left alone, so the page reloads on
   const first = addressWithName('/stash/', '', '', 'Mom’s Jewelry');
   const url = new URL(first, 'https://example.test');
   assert.equal(addressWithName(url.pathname, url.search, url.hash, 'Mom’s Jewelry'), first);
-});
-
-test('printKicker labels the printout', () => {
-  assert.equal(printKicker('Stash'), 'Stash inventory');
-  assert.equal(printKicker('Pantry'), 'Pantry inventory');
 });
