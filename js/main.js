@@ -1,155 +1,306 @@
 // @ts-check
-/** Wires storage, the list, the filters, the editor and the backup panel together. */
+/**
+ * Wires storage and the screens together. Two screens: the home screen with all stash
+ * lists, and one list's items (address #list/<id>, so the back gesture works).
+ */
 import { isBackupDue } from './domain/backup.js';
-import { distinctValues, filterItems, isSortKey, SORT_OPTIONS, sortItems, summarize } from './domain/catalog.js';
-import { formatCents } from './domain/format.js';
-import { readLastBackup, setupBackupPanel } from './ui/backupPanel.js';
-import { deleteItem, loadItems, requestPersistentStorage, saveItem } from './ui/database.js';
+import { isSortKey, searchItems, SORT_OPTIONS, sortItems } from './domain/catalog.js';
+import { formatBytes, formatShortDate, plural } from './domain/format.js';
+import { adoptOrphans, createList, groupByList, renameList, sortLists } from './domain/lists.js';
+import { createBackupActions, lastBackupOf } from './ui/backupActions.js';
+import { deleteItems, deleteList, loadCatalog, requestPersistentStorage, saveChanges, storageUsedBytes } from './ui/database.js';
 import { getButton, getElement, getInput, getSelect, setSelectOptions } from './ui/dom.js';
 import { createItemEditor } from './ui/itemEditor.js';
-import { onItemOpen, renderItemList } from './ui/itemList.js';
+import { onCardOpen, renderItemCards, renderListCards } from './ui/itemList.js';
+import { createListDialog } from './ui/listDialog.js';
 import { forgetThumbnails } from './ui/photos.js';
+import { printList } from './ui/printView.js';
 
 /** @typedef {import('./domain/items.js').Item} Item */
-/** @typedef {import('./domain/catalog.js').SortKey} SortKey */
+/** @typedef {import('./domain/lists.js').StashList} StashList */
 
 const SORT_KEY_STORAGE = 'stash.sort';
+const LIST_ROUTE = /^#list\/(.+)$/;
+const APP_TITLE = 'Stash';
 
-const elements = {
-  search: getInput('search'),
-  category: getSelect('filter-category'),
-  location: getSelect('filter-location'),
-  sort: getSelect('sort'),
-  list: getElement('item-list'),
-  emptyState: getElement('empty-state'),
-  noMatches: getElement('no-matches'),
-  resultCount: getElement('result-count'),
-  statItems: getElement('stat-items'),
-  statPieces: getElement('stat-pieces'),
-  statValue: getElement('stat-value'),
-  statNote: getElement('stat-note'),
+const el = {
+  title: getElement('page-title'),
+  backButton: getButton('back-button'),
+  homeIntro: getElement('home-intro'),
+  homeView: getElement('home-view'),
+  listView: getElement('list-view'),
+  primaryAction: getButton('primary-action'),
+  error: getElement('app-error'),
+  // Home
+  lists: getElement('stash-lists'),
+  noLists: getElement('no-lists'),
   reminder: getElement('backup-reminder'),
   reminderText: getElement('backup-reminder-text'),
   reminderButton: getButton('backup-reminder-button'),
-  addButton: getButton('add-item'),
-  error: getElement('app-error'),
+  backupSection: /** @type {HTMLDetailsElement} */ (getElement('backup-section')),
+  backupAll: getButton('backup-all'),
+  restoreInput: getInput('restore-input'),
+  backupStatus: getElement('backup-status'),
+  storageInfo: getElement('storage-info'),
+  // One list
+  listSummary: getElement('list-summary'),
+  listStatus: getElement('list-status'),
+  printButton: getButton('print-list'),
+  backupList: getButton('backup-list'),
+  renameButton: getButton('rename-list'),
+  deleteListButton: getButton('delete-list'),
+  toolbar: getElement('list-toolbar'),
+  search: getInput('search'),
+  sort: getSelect('sort'),
+  items: getElement('item-list'),
+  noItems: getElement('no-items'),
+  noMatches: getElement('no-matches'),
 };
 
-/** @type {{ items: Item[] }} */
-const state = { items: [] };
+/** @type {{ lists: StashList[], items: Item[], itemsByList: Map<string, Item[]> }} */
+const state = { lists: [], items: [], itemsByList: new Map() };
 
-/** @returns {SortKey} */
-function readSortKey() {
-  try {
-    const saved = localStorage.getItem(SORT_KEY_STORAGE);
-    return isSortKey(saved) ? saved : 'name';
-  } catch {
-    return 'name';
-  }
+/** @returns {StashList | null} The list being shown, or null on the home screen. */
+function currentList() {
+  const match = location.hash.match(LIST_ROUTE);
+  const id = match ? decodeURIComponent(match[1]) : null;
+  return state.lists.find((list) => list.id === id) ?? null;
 }
 
-/** @param {string} message */
-function showError(message) {
-  elements.error.textContent = message;
-  elements.error.hidden = false;
+/** @param {string} listId */
+const itemsOf = (listId) => state.itemsByList.get(listId) ?? [];
+
+/**
+ * @param {HTMLElement} element
+ * @param {string} text
+ * @param {boolean} [isError]
+ */
+function setStatus(element, text, isError = false) {
+  element.textContent = text;
+  element.classList.toggle('status--error', isError);
 }
 
-function renderFilters() {
-  setSelectOptions(elements.category, [
-    { value: '', label: 'All' },
-    ...distinctValues(state.items, 'category').map((value) => ({ value, label: value })),
-  ]);
-  setSelectOptions(elements.location, [
-    { value: '', label: 'All' },
-    ...distinctValues(state.items, 'location').map((value) => ({ value, label: value })),
-  ]);
+function renderHome() {
+  renderListCards(el.lists, state.lists, state.itemsByList);
+  el.noLists.hidden = state.lists.length > 0;
+  const now = new Date();
+  const due = state.lists.filter((list) => isBackupDue(lastBackupOf(list.id), now, itemsOf(list.id).length));
+  el.reminder.hidden = due.length === 0;
+  el.reminderText.textContent = `${due.length === 1 ? `“${due[0].name}” hasn’t` : `${due.length} lists haven’t`} been backed up recently. Your lists are only on this device, so if it’s cleared or lost, they’re gone.`;
+  el.backupAll.disabled = state.lists.length === 0;
+  storageUsedBytes().then((bytes) => {
+    el.storageInfo.textContent = `Everything is stored only on this device${bytes ? `, using about ${formatBytes(bytes)}` : ''}. Nothing is uploaded.`;
+  });
 }
 
-function renderSummary() {
-  const summary = summarize(state.items);
-  elements.statItems.textContent = String(summary.entries);
-  elements.statPieces.textContent = summary.units === summary.entries ? '' : `${summary.units} pieces in all`;
-  elements.statValue.textContent = formatCents(summary.totalCents);
-  elements.statNote.textContent = summary.unvalued
-    ? `${summary.unvalued === 1 ? '1 item has' : `${summary.unvalued} items have`} no value entered, so ${summary.unvalued === 1 ? 'it isn’t' : 'they aren’t'} in the total.`
-    : '';
-  const lastBackup = readLastBackup();
-  elements.reminder.hidden = !isBackupDue(lastBackup, new Date(), state.items.length);
-  elements.reminderText.textContent = `${lastBackup ? 'It’s been over a month since your last backup.' : 'You haven’t saved a backup yet.'} Your catalog is only on this device, so if it’s lost, so is the catalog.`;
-}
-
-function renderList() {
-  const sortKey = elements.sort.value;
-  const shown = sortItems(
-    filterItems(state.items, { query: elements.search.value, category: elements.category.value, location: elements.location.value }),
-    isSortKey(sortKey) ? sortKey : 'name',
-  );
-  renderItemList(elements.list, shown);
-  const isEmpty = state.items.length === 0;
-  elements.emptyState.hidden = !isEmpty;
-  elements.noMatches.hidden = isEmpty || shown.length > 0;
-  elements.resultCount.textContent = isEmpty || shown.length === state.items.length ? '' : `Showing ${shown.length} of ${state.items.length}`;
+/** @param {StashList} list */
+function renderList(list) {
+  const all = itemsOf(list.id);
+  const sortKey = isSortKey(el.sort.value) ? el.sort.value : 'name';
+  const shown = sortItems(searchItems(all, el.search.value), sortKey);
+  renderItemCards(el.items, shown);
+  const last = lastBackupOf(list.id);
+  const counted = el.search.value.trim() && shown.length !== all.length ? `Showing ${shown.length} of ${all.length}` : plural(all.length, 'item');
+  el.listSummary.textContent = `${counted} · ${last ? `Last backup ${formatShortDate(last)}` : 'Not backed up yet'}`;
+  el.toolbar.hidden = all.length === 0;
+  el.printButton.disabled = all.length === 0;
+  el.noItems.hidden = all.length > 0;
+  el.noMatches.hidden = all.length === 0 || shown.length > 0;
 }
 
 function render() {
-  renderFilters();
-  renderSummary();
-  renderList();
+  const list = currentList();
+  if (location.hash && !list) history.replaceState(null, '', location.pathname);
+  el.homeView.hidden = Boolean(list);
+  el.homeIntro.hidden = Boolean(list);
+  el.listView.hidden = !list;
+  el.backButton.hidden = !list;
+  el.title.textContent = list ? list.name : APP_TITLE;
+  document.title = list ? `${list.name} · ${APP_TITLE}` : APP_TITLE;
+  el.primaryAction.textContent = list ? '+ Add item' : '+ New list';
+  if (list) renderList(list);
+  else renderHome();
 }
 
 async function reload() {
-  state.items = await loadItems();
+  const catalog = await loadCatalog();
+  // Items saved by the first version of Stash had no list; give them one.
+  const adopted = adoptOrphans(catalog.lists, catalog.items, crypto.randomUUID(), new Date());
+  if (adopted) {
+    await saveChanges({ lists: [adopted.list], items: adopted.items });
+    return reload();
+  }
+  state.lists = sortLists(catalog.lists);
+  state.items = catalog.items;
+  state.itemsByList = groupByList(catalog.items);
   render();
 }
 
-const backupPanel = setupBackupPanel({
-  getItems: () => state.items,
-  onChanged: async (changedPhotoIds) => {
-    forgetThumbnails(changedPhotoIds);
+/** @param {string} listId */
+function openList(listId) {
+  el.search.value = '';
+  setStatus(el.listStatus, '');
+  location.hash = `list/${encodeURIComponent(listId)}`;
+  window.scrollTo(0, 0);
+}
+
+const backups = createBackupActions();
+
+const listDialog = createListDialog({
+  getLists: () => state.lists,
+  onSubmit: async (name, renaming) => {
+    const now = new Date();
+    if (renaming) {
+      await saveChanges({ lists: [renameList(renaming, name, now)] });
+      await reload();
+      return;
+    }
+    const list = createList(name, crypto.randomUUID(), now);
+    await saveChanges({ lists: [list] });
     await reload();
+    openList(list.id);
+    requestPersistentStorage();
   },
-  onBackedUp: renderSummary,
 });
 
 const editor = createItemEditor({
-  getSuggestions: () => ({ categories: distinctValues(state.items, 'category'), locations: distinctValues(state.items, 'location') }),
-  onSave: async (item, addedPhotos, removedPhotoIds) => {
-    await saveItem(item, addedPhotos, removedPhotoIds);
-    forgetThumbnails(removedPhotoIds);
+  onSave: async (item, addedPhoto, removedPhotoId) => {
+    await saveChanges({ items: [item], addedPhotos: addedPhoto ? [addedPhoto] : [], removedPhotoIds: removedPhotoId ? [removedPhotoId] : [] });
+    if (removedPhotoId) forgetThumbnails([removedPhotoId]);
     await reload();
-    backupPanel.refresh();
     requestPersistentStorage();
   },
   onDelete: async (item) => {
-    await deleteItem(item);
-    forgetThumbnails(item.photoIds);
+    await deleteItems([item]);
+    if (item.photoId) forgetThumbnails([item.photoId]);
     await reload();
-    backupPanel.refresh();
   },
 });
 
-setSelectOptions(elements.sort, SORT_OPTIONS.map(({ key, label }) => ({ value: key, label })));
-elements.sort.value = readSortKey();
-elements.sort.addEventListener('change', () => {
-  try {
-    localStorage.setItem(SORT_KEY_STORAGE, elements.sort.value);
-  } catch (error) {
-    console.warn('Could not save the sort order', error);
-  }
-  renderList();
+el.primaryAction.addEventListener('click', () => {
+  const list = currentList();
+  if (list) editor.openNew(list.id);
+  else listDialog.openNew();
 });
-for (const control of [elements.search, elements.category, elements.location]) control.addEventListener('input', renderList);
-elements.addButton.addEventListener('click', () => editor.openNew());
-elements.reminderButton.addEventListener('click', () => backupPanel.reveal());
-onItemOpen(elements.list, (id) => {
+el.backButton.addEventListener('click', () => {
+  // Going back keeps history tidy when the list was opened from home; a direct link just goes home.
+  if (history.length > 1 && history.state?.fromHome) history.back();
+  else location.hash = '';
+});
+window.addEventListener('hashchange', () => {
+  if (currentList()) history.replaceState({ fromHome: true }, '');
+  render();
+});
+onCardOpen(el.lists, openList);
+onCardOpen(el.items, (id) => {
   const item = state.items.find((candidate) => candidate.id === id);
   if (item) editor.openEdit(item);
 });
 
+el.renameButton.addEventListener('click', () => {
+  const list = currentList();
+  if (list) listDialog.openRename(list);
+});
+el.deleteListButton.addEventListener('click', async () => {
+  const list = currentList();
+  if (!list) return;
+  const items = itemsOf(list.id);
+  const warning = items.length ? ` and its ${plural(items.length, 'item')}` : '';
+  if (!window.confirm(`Delete “${list.name}”${warning}? This can’t be undone. If you might want it back, save a backup first.`)) return;
+  try {
+    await deleteList(list, items);
+    forgetThumbnails(items.flatMap((item) => (item.photoId ? [item.photoId] : [])));
+    location.hash = '';
+    await reload();
+  } catch (error) {
+    console.error('Could not delete list', error);
+    setStatus(el.listStatus, 'Couldn’t delete the list. Please try again.', true);
+  }
+});
+el.printButton.addEventListener('click', async () => {
+  const list = currentList();
+  if (!list) return;
+  el.printButton.disabled = true;
+  try {
+    await printList(list, itemsOf(list.id));
+  } catch (error) {
+    console.error('Could not print', error);
+    setStatus(el.listStatus, 'Couldn’t open printing on this device.', true);
+  } finally {
+    el.printButton.disabled = false;
+  }
+});
+
+/**
+ * @param {HTMLButtonElement} button
+ * @param {HTMLElement} status
+ * @param {() => ReadonlyArray<StashList>} getLists
+ * @param {boolean} isAll
+ */
+function wireBackupButton(button, status, getLists, isAll) {
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    setStatus(status, 'Preparing backup…');
+    try {
+      setStatus(status, await backups.backUp(getLists(), isAll));
+    } catch (error) {
+      setStatus(status, error instanceof Error ? error.message : String(error), true);
+    } finally {
+      button.disabled = false;
+      render();
+    }
+  });
+}
+wireBackupButton(el.backupList, el.listStatus, () => {
+  const list = currentList();
+  return list ? [list] : [];
+}, false);
+wireBackupButton(el.backupAll, el.backupStatus, () => state.lists, true);
+
+el.restoreInput.addEventListener('change', async () => {
+  const file = el.restoreInput.files?.[0];
+  el.restoreInput.value = '';
+  if (!file) return;
+  el.restoreInput.disabled = true;
+  setStatus(el.backupStatus, 'Restoring…');
+  try {
+    const { message, changedPhotoIds } = await backups.restore(file);
+    forgetThumbnails(changedPhotoIds);
+    setStatus(el.backupStatus, message);
+  } catch (error) {
+    setStatus(el.backupStatus, error instanceof Error ? error.message : String(error), true);
+  } finally {
+    el.restoreInput.disabled = false;
+    await reload();
+  }
+});
+el.reminderButton.addEventListener('click', () => {
+  el.backupSection.open = true;
+  el.backupSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+
+setSelectOptions(el.sort, SORT_OPTIONS.map(({ key, label }) => ({ value: key, label })));
+try {
+  const savedSort = localStorage.getItem(SORT_KEY_STORAGE);
+  if (isSortKey(savedSort)) el.sort.value = savedSort;
+} catch (error) {
+  console.warn('Could not read the sort order', error);
+}
+el.sort.addEventListener('change', () => {
+  try {
+    localStorage.setItem(SORT_KEY_STORAGE, el.sort.value);
+  } catch (error) {
+    console.warn('Could not save the sort order', error);
+  }
+  render();
+});
+el.search.addEventListener('input', render);
+
 reload().catch((error) => {
-  console.error('Could not open the catalog', error);
-  elements.addButton.disabled = true;
-  showError('Stash can’t store data in this browser. If you’re in a private browsing window, open it in a normal one.');
+  console.error('Could not open Stash', error);
+  el.primaryAction.disabled = true;
+  el.error.textContent = 'Stash can’t store data in this browser. If you’re in a private browsing window, open it in a normal one.';
+  el.error.hidden = false;
 });
 
 if ('serviceWorker' in navigator) {

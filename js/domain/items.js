@@ -1,27 +1,20 @@
 // @ts-check
 /**
- * An item in the catalog and the rules for a valid one. Pure: no DOM or storage.
+ * An item in a stash list and the rules for a valid one. Pure: no DOM or storage.
  */
 
 /**
  * What the person fills in for an item.
  * @typedef {object} ItemFields
  * @property {string} name
- * @property {string} category
- * @property {string} location Where it's kept, e.g. "Garage".
- * @property {number} quantity
- * @property {number | null} valueCents Value of one, in cents; null when not entered.
- * @property {string} purchaseDate YYYY-MM-DD, or '' when not entered.
- * @property {string} brand
- * @property {string} model
+ * @property {string} description
  * @property {string} serial
  * @property {string} notes
- * @property {string[]} photoIds
+ * @property {string | null} photoId The item's picture, if it has one.
  */
 
-/** @typedef {ItemFields & { id: string, createdAt: string, updatedAt: string }} Item */
+/** @typedef {ItemFields & { id: string, listId: string, createdAt: string, updatedAt: string }} Item */
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const EPOCH_ISO = new Date(0).toISOString();
 
 /**
@@ -34,75 +27,49 @@ export const isPlainObject = (value) => typeof value === 'object' && value !== n
  * @param {unknown} value
  * @returns {string} Trimmed, with runs of whitespace (including line breaks) made one space.
  */
-const cleanLine = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
+export const cleanLine = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
 
 /**
  * @param {unknown} value
  * @returns {string} Trimmed; line breaks kept.
  */
-const cleanNotes = (value) => (typeof value === 'string' ? value.trim() : '');
+const cleanText = (value) => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * @param {string} text
- * @returns {boolean} Whether it's a real calendar date written YYYY-MM-DD (so 2026-02-31 is not).
+ * @param {unknown} value
+ * @returns {string | null} The value if it's a usable ISO timestamp.
  */
-export function isValidDate(text) {
-  if (!DATE_PATTERN.test(text)) return false;
-  const time = Date.parse(`${text}T00:00:00Z`);
-  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
-}
-
-/**
- * @param {unknown} text
- * @returns {boolean}
- */
-const isIsoTimestamp = (text) => typeof text === 'string' && !Number.isNaN(Date.parse(text));
+export const readTimestamp = (value) => (typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : null);
 
 /**
  * @param {ItemFields} fields
  * @returns {string[]} What's wrong, in words for the person; empty when the fields are fine.
  */
 export function validateFields(fields) {
-  /** @type {string[]} */
-  const problems = [];
-  if (!cleanLine(fields.name)) problems.push('Give the item a name.');
-  if (!Number.isInteger(fields.quantity) || fields.quantity < 1) problems.push('Quantity must be a whole number, 1 or more.');
-  if (fields.valueCents !== null && !(Number.isInteger(fields.valueCents) && fields.valueCents >= 0)) {
-    problems.push('Value must be an amount like 25 or 1,299.99.');
-  }
-  if (fields.purchaseDate && !isValidDate(fields.purchaseDate)) problems.push('The purchase date isn’t a real date.');
-  return problems;
+  return cleanLine(fields.name) ? [] : ['Give the item a name.'];
 }
 
 /**
  * @param {ItemFields} fields
  * @returns {ItemFields}
  */
-function cleanFields(fields) {
-  return {
-    name: cleanLine(fields.name),
-    category: cleanLine(fields.category),
-    location: cleanLine(fields.location),
-    quantity: fields.quantity,
-    valueCents: fields.valueCents,
-    purchaseDate: fields.purchaseDate,
-    brand: cleanLine(fields.brand),
-    model: cleanLine(fields.model),
-    serial: cleanLine(fields.serial),
-    notes: cleanNotes(fields.notes),
-    photoIds: [...new Set(fields.photoIds)],
-  };
-}
+const cleanFields = (fields) => ({
+  name: cleanLine(fields.name),
+  description: cleanText(fields.description),
+  serial: cleanLine(fields.serial),
+  notes: cleanText(fields.notes),
+  photoId: fields.photoId || null,
+});
 
 /**
  * @param {ItemFields} fields Already checked with validateFields.
- * @param {string} id
+ * @param {{ id: string, listId: string }} where
  * @param {Date} now
  * @returns {Item}
  */
-export function createItem(fields, id, now) {
+export function createItem(fields, { id, listId }, now) {
   const timestamp = now.toISOString();
-  return { id, ...cleanFields(fields), createdAt: timestamp, updatedAt: timestamp };
+  return { id, listId, ...cleanFields(fields), createdAt: timestamp, updatedAt: timestamp };
 }
 
 /**
@@ -118,33 +85,26 @@ export function updateItem(item, fields, now) {
 /**
  * Reads an item from storage or a backup file, filling gaps with defaults.
  * @param {unknown} raw
- * @returns {Item | null} Null if it has no id or name.
+ * @returns {Item | null} Null if it has no id or name. listId is '' when missing.
  */
 export function normalizeItem(raw) {
   if (!isPlainObject(raw)) return null;
-  const id = typeof raw.id === 'string' ? raw.id.trim() : '';
+  const id = cleanLine(raw.id);
   const name = cleanLine(raw.name);
   if (!id || !name) return null;
-  const quantity = typeof raw.quantity === 'number' && Number.isInteger(raw.quantity) && raw.quantity >= 1 ? raw.quantity : 1;
-  const valueCents = typeof raw.valueCents === 'number' && Number.isInteger(raw.valueCents) && raw.valueCents >= 0 ? raw.valueCents : null;
-  const purchaseDate = typeof raw.purchaseDate === 'string' && isValidDate(raw.purchaseDate) ? raw.purchaseDate : '';
-  const photoIds = Array.isArray(raw.photoIds) ? raw.photoIds.filter((photoId) => typeof photoId === 'string' && photoId !== '') : [];
-  const createdAt = isIsoTimestamp(raw.createdAt) ? /** @type {string} */ (raw.createdAt) : EPOCH_ISO;
-  const updatedAt = isIsoTimestamp(raw.updatedAt) ? /** @type {string} */ (raw.updatedAt) : createdAt;
+  // The first version of Stash kept a list of photos; its first one becomes the picture.
+  const legacyPhoto = Array.isArray(raw.photoIds) ? raw.photoIds.find((photoId) => typeof photoId === 'string' && photoId) : undefined;
+  const photoId = typeof raw.photoId === 'string' && raw.photoId ? raw.photoId : (legacyPhoto ?? null);
+  const createdAt = readTimestamp(raw.createdAt) ?? EPOCH_ISO;
   return {
     id,
+    listId: cleanLine(raw.listId),
     name,
-    category: cleanLine(raw.category),
-    location: cleanLine(raw.location),
-    quantity,
-    valueCents,
-    purchaseDate,
-    brand: cleanLine(raw.brand),
-    model: cleanLine(raw.model),
+    description: cleanText(raw.description),
     serial: cleanLine(raw.serial),
-    notes: cleanNotes(raw.notes),
-    photoIds: [...new Set(photoIds)],
+    notes: cleanText(raw.notes),
+    photoId,
     createdAt,
-    updatedAt,
+    updatedAt: readTimestamp(raw.updatedAt) ?? createdAt,
   };
 }

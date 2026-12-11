@@ -1,7 +1,7 @@
 {
   "name": "Stash",
   "short_name": "Stash",
-  "description": "A catalog of the things you own, stored only on your device.",
+  "description": "Lists of the things you own, with pictures, stored only on your device.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

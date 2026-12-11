@@ -1,19 +1,19 @@
 // @ts-check
-/** The list of item cards. */
-import { totalValueCents } from '../domain/catalog.js';
-import { formatCents } from '../domain/format.js';
+/** Cards for the items in a list, and for the lists on the home screen. */
+import { plural } from '../domain/format.js';
 import { createElement } from './dom.js';
 import { thumbnailUrl } from './photos.js';
 
 /** @typedef {import('../domain/items.js').Item} Item */
+/** @typedef {import('../domain/lists.js').StashList} StashList */
 
 /**
- * @param {Item} item
+ * @param {string} name Its first letter stands in when there's no picture.
+ * @param {string | null} photoId
  * @returns {HTMLElement}
  */
-function renderThumb(item) {
-  const thumb = createElement('span', { className: 'item-thumb', text: item.name.charAt(0).toLocaleUpperCase() });
-  const photoId = item.photoIds[0];
+function renderThumb(name, photoId) {
+  const thumb = createElement('span', { className: 'card-thumb', text: name.charAt(0).toLocaleUpperCase() });
   if (photoId) {
     thumbnailUrl(photoId).then((url) => {
       if (url) thumb.replaceChildren(createElement('img', { attributes: { src: url, alt: '' } }));
@@ -23,42 +23,55 @@ function renderThumb(item) {
 }
 
 /**
- * @param {Item} item
+ * @param {string} id
+ * @param {HTMLElement} thumb
+ * @param {string} title
+ * @param {string[]} lines Shown under the title when not blank.
+ * @param {string} [aside] Shown at the right, e.g. a count.
  * @returns {HTMLLIElement}
  */
-function renderCard(item) {
-  const meta = [item.category, item.location].filter(Boolean).join(' · ');
-  const total = totalValueCents(item);
-  const text = createElement('span', { className: 'item-text' }, [
-    createElement('span', { className: 'item-name', text: item.name }),
-    ...(meta ? [createElement('span', { className: 'item-meta', text: meta })] : []),
+function renderCard(id, thumb, title, lines, aside) {
+  const text = createElement('span', { className: 'card-text' }, [
+    createElement('span', { className: 'card-title', text: title }),
+    ...lines.filter(Boolean).map((line) => createElement('span', { className: 'card-line', text: line })),
   ]);
-  const figures = createElement('span', { className: 'item-figures' }, [
-    ...(total !== null ? [createElement('span', { className: 'item-value', text: formatCents(total) })] : []),
-    ...(item.quantity > 1 ? [createElement('span', { className: 'item-quantity', text: `× ${item.quantity}` })] : []),
-  ]);
-  const card = createElement('button', { className: 'item-card', attributes: { type: 'button', 'data-id': item.id } }, [
-    renderThumb(item),
-    text,
-    figures,
-  ]);
-  return createElement('li', {}, [card]);
+  const children = [thumb, text, ...(aside ? [createElement('span', { className: 'card-aside', text: aside })] : [])];
+  return createElement('li', {}, [createElement('button', { className: 'card', attributes: { type: 'button', 'data-id': id } }, children)]);
 }
 
 /**
- * @param {HTMLElement} list
+ * @param {HTMLElement} container
  * @param {ReadonlyArray<Item>} items
  */
-export function renderItemList(list, items) {
-  list.replaceChildren(...items.map(renderCard));
+export function renderItemCards(container, items) {
+  container.replaceChildren(
+    ...items.map((item) =>
+      renderCard(item.id, renderThumb(item.name, item.photoId), item.name, [item.description.split('\n')[0] ?? '', item.serial ? `S/N ${item.serial}` : '']),
+    ),
+  );
 }
 
 /**
- * @param {HTMLElement} list
- * @param {(id: string) => void} onOpen Called with the id of the item tapped.
+ * @param {HTMLElement} container
+ * @param {ReadonlyArray<StashList>} lists
+ * @param {Map<string, Item[]>} itemsByList
  */
-export function onItemOpen(list, onOpen) {
-  list.addEventListener('click', (event) => {
+export function renderListCards(container, lists, itemsByList) {
+  container.replaceChildren(
+    ...lists.map((list) => {
+      const items = itemsByList.get(list.id) ?? [];
+      const cover = items.find((item) => item.photoId)?.photoId ?? null;
+      return renderCard(list.id, renderThumb(list.name, cover), list.name, [plural(items.length, 'item')], '›');
+    }),
+  );
+}
+
+/**
+ * @param {HTMLElement} container
+ * @param {(id: string) => void} onOpen Called with the id of the card tapped.
+ */
+export function onCardOpen(container, onOpen) {
+  container.addEventListener('click', (event) => {
     const card = event.target instanceof Element ? event.target.closest('[data-id]') : null;
     if (card instanceof HTMLElement && card.dataset.id) onOpen(card.dataset.id);
   });

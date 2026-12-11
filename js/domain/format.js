@@ -1,47 +1,12 @@
 // @ts-check
-/** Reading and writing money, sizes and dates for people. Pure. */
+/** Writing sizes, dates and file names for people. Pure. */
 
-const CURRENCY = 'USD';
 const LOCALE = 'en-US';
-const CENTS_PER_DOLLAR = 100;
 const BYTES_PER_KB = 1024;
 const BYTE_UNITS = ['bytes', 'KB', 'MB', 'GB'];
-// Digits with optional thousands commas, then up to two decimal places; or just ".5" style.
-const MONEY_PATTERN = /^(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d{0,2})?$/;
+const MAX_FILE_WORDS_LENGTH = 40;
 
-const currencyFormat = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY });
-const shortDateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeZone: 'UTC' });
-
-/**
- * @param {string} text What was typed, e.g. "$1,299.99", "25", ".5".
- * @returns {number | null} Cents; null when blank; NaN when it isn't an amount.
- */
-export function parseMoneyToCents(text) {
-  const compact = text.replace(/[\s$]/g, '');
-  if (compact === '') return null;
-  if (!MONEY_PATTERN.test(compact) || !/\d/.test(compact)) return Number.NaN;
-  const [whole = '', fraction = ''] = compact.replace(/,/g, '').split('.');
-  return Number(whole || '0') * CENTS_PER_DOLLAR + Number(fraction.padEnd(2, '0'));
-}
-
-/**
- * @param {number} cents
- * @returns {string} e.g. "$1,299.99"
- */
-export const formatCents = (cents) => currencyFormat.format(cents / CENTS_PER_DOLLAR);
-
-/**
- * @param {number} cents
- * @returns {string} For an input box: "25" for whole dollars, otherwise "1299.99".
- */
-export const centsToInputText = (cents) =>
-  cents % CENTS_PER_DOLLAR === 0 ? String(cents / CENTS_PER_DOLLAR) : (cents / CENTS_PER_DOLLAR).toFixed(2);
-
-/**
- * @param {number} cents
- * @returns {string} Plain decimal for spreadsheets, e.g. "1299.99".
- */
-export const centsToDecimal = (cents) => (cents / CENTS_PER_DOLLAR).toFixed(2);
+const shortDateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium' });
 
 /**
  * @param {number} bytes
@@ -60,7 +25,7 @@ export function formatBytes(bytes) {
 
 /**
  * @param {Date} date
- * @returns {string} e.g. "Dec 11, 2026"
+ * @returns {string} e.g. "Dec 11, 2026", in the device's time zone.
  */
 export const formatShortDate = (date) => shortDateFormat.format(date);
 
@@ -69,3 +34,26 @@ export const formatShortDate = (date) => shortDateFormat.format(date);
  * @returns {string} e.g. "2026-12-11", for file names.
  */
 export const isoDay = (date) => date.toISOString().slice(0, 'YYYY-MM-DD'.length);
+
+/**
+ * @param {number} count
+ * @param {string} noun
+ * @returns {string} e.g. "1 item", "3 items"
+ */
+export const plural = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`;
+
+/**
+ * @param {string} name
+ * @returns {string} Safe in a file name on any device, e.g. "Food storage!" → "food-storage".
+ */
+export function fileSafeName(name) {
+  const words = name
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, MAX_FILE_WORDS_LENGTH)
+    .replace(/-+$/, '');
+  return words || 'list';
+}

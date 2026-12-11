@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Turning a picked photo into what's stored: a full-size copy small enough to keep many of,
+ * Turning a picked picture into what's stored: a full-size copy small enough to keep many of,
  * and a thumbnail for the list. Also hands out display URLs for saved thumbnails.
  */
 import { fitWithin } from '../domain/photoData.js';
@@ -11,7 +11,8 @@ import { loadPhoto } from './database.js';
 // Large enough to read a serial-number plate; a phone photo shrinks to roughly 300–500 KB.
 const FULL_EDGE_PX = 1600;
 const FULL_QUALITY = 0.82;
-const THUMB_EDGE_PX = 320;
+// Sharp at the 1.5-inch size the printout uses, as well as in the list.
+const THUMB_EDGE_PX = 480;
 const THUMB_QUALITY = 0.75;
 const PHOTO_TYPE = 'image/jpeg';
 

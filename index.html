@@ -6,7 +6,7 @@
 <!-- The page may only load its own files and can't send data anywhere else. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Stash</title>
-<meta name="description" content="A catalog of the things you own, stored only on your device.">
+<meta name="description" content="Lists of the things you own, with pictures, stored only on your device.">
 <meta name="theme-color" content="#0f6e63">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -24,19 +24,25 @@
 <header class="page-band">
   <div class="page-width page-header">
     <div class="page-title-row">
-      <h1>Stash</h1>
+      <div class="title-block">
+        <button type="button" class="back-button" id="back-button" hidden>‹ All lists</button>
+        <h1 id="page-title">Stash</h1>
+      </div>
       <button type="button" class="theme-toggle" id="theme-toggle">☾ Dark</button>
     </div>
-    <p class="lede">A catalog of everything you own. It’s saved only on this device, and nothing you enter is sent anywhere.</p>
-    <details class="guide">
-      <summary>How to use it</summary>
-      <ol>
-        <li><b>Add it to your Home Screen first.</b> On iPhone, tap Share, then “Add to Home Screen”, and open Stash from there from now on. The Home Screen app keeps its own catalog, separate from Safari.</li>
-        <li>Tap <b>Add item</b>. Only a name is required. Photos, value and serial numbers help with insurance claims.</li>
-        <li>Use search and the filters to find things.</li>
-        <li>Your catalog exists only on this device. Save a backup now and then under <b>Backup &amp; export</b> and keep the file somewhere safe, like iCloud Drive.</li>
-      </ol>
-    </details>
+    <div id="home-intro">
+      <p class="lede">Keep lists of the things you own, with pictures. Everything is saved only on this device, and nothing you enter is sent anywhere.</p>
+      <details class="guide">
+        <summary>How to use it</summary>
+        <ol>
+          <li><b>Add it to your Home Screen first.</b> On iPhone, tap Share, then “Add to Home Screen”, and open Stash from there from now on. The Home Screen app keeps its own data, separate from Safari.</li>
+          <li>Tap <b>New list</b> and name it, e.g. Jewelry or Food storage. Make as many lists as you like.</li>
+          <li>Open a list and tap <b>Add item</b>. Give it a name; a description, serial number, notes and a picture are optional.</li>
+          <li><b>Print</b> a list as a table with pictures, or save it as a PDF from the print screen.</li>
+          <li>Your lists exist only on this device. <b>Back up</b> now and then and keep the file somewhere safe, like iCloud Drive. If the app’s data is ever cleared, <b>Restore from backup</b> brings it back.</li>
+        </ol>
+      </details>
+    </div>
   </div>
 </header>
 
@@ -44,49 +50,66 @@
   <div class="page-width">
     <p class="error-banner" id="app-error" role="alert" hidden></p>
 
-    <section class="summary" aria-label="Summary">
-      <div class="stat"><span class="stat-label">Items</span><b id="stat-items">0</b><span class="stat-sub" id="stat-pieces"></span></div>
-      <div class="stat"><span class="stat-label">Total value</span><b id="stat-value">$0.00</b></div>
-      <p class="stat-note" id="stat-note"></p>
+    <section id="home-view" aria-label="Stash lists">
+      <p class="reminder" id="backup-reminder" hidden>
+        <span id="backup-reminder-text"></span>
+        <button type="button" class="button--link" id="backup-reminder-button">Back up now</button>
+      </p>
+      <ul class="card-list" id="stash-lists"></ul>
+      <div class="empty-state" id="no-lists" hidden>
+        <p><b>No stash lists yet.</b></p>
+        <p>Tap <b>New list</b> to start one, e.g. Jewelry, Food storage or Tools.</p>
+      </div>
+
+      <details class="collapsible" id="backup-section">
+        <summary><span>Backup &amp; restore</span></summary>
+        <p class="hint" id="storage-info"></p>
+        <div class="button-row">
+          <button type="button" id="backup-all" class="button--primary">Back up all lists</button>
+          <label class="button file-button">Restore from backup<input type="file" id="restore-input" accept=".json,application/json" class="visually-hidden"></label>
+        </div>
+        <p class="hint status" id="backup-status" role="status"></p>
+        <p class="hint">A backup file holds your lists, items and pictures. You can also back up a single list from inside it. Restoring brings back any list or item that’s missing and updates any that changed; nothing on this device is deleted.</p>
+      </details>
     </section>
 
-    <p class="reminder" id="backup-reminder" hidden>
-      <span id="backup-reminder-text"></span>
-      <button type="button" class="button--link" id="backup-reminder-button">Back up now</button>
-    </p>
-
-    <div class="toolbar" role="search">
-      <div class="toolbar-search"><label for="search">Search</label><input id="search" type="search" placeholder="Name, brand, serial…" autocomplete="off" enterkeyhint="search"></div>
-      <div><label for="filter-category">Category</label><select id="filter-category"></select></div>
-      <div><label for="filter-location">Location</label><select id="filter-location"></select></div>
-      <div><label for="sort">Sort</label><select id="sort"></select></div>
-    </div>
-
-    <p class="result-count" id="result-count" role="status"></p>
-    <ul class="item-list" id="item-list"></ul>
-    <div class="empty-state" id="empty-state" hidden>
-      <p><b>Your stash is empty.</b></p>
-      <p>Tap <b>Add item</b> to catalog the first thing you own.</p>
-    </div>
-    <p class="empty-state" id="no-matches" hidden>Nothing matches your search.</p>
-
-    <details class="collapsible" id="backup-section">
-      <summary><span>Backup &amp; export</span></summary>
-      <p class="hint" id="storage-info"></p>
-      <p class="hint" id="last-backup"></p>
-      <div class="button-row">
-        <button type="button" id="export-backup" class="button--primary">Save a backup</button>
-        <label class="button file-button">Restore from backup<input type="file" id="import-backup" accept=".json,application/json" class="visually-hidden"></label>
-        <button type="button" id="export-csv">Export spreadsheet (CSV)</button>
+    <section id="list-view" aria-labelledby="page-title" hidden>
+      <p class="list-summary" id="list-summary"></p>
+      <div class="list-actions">
+        <button type="button" id="print-list">Print</button>
+        <button type="button" id="backup-list">Back up</button>
+        <button type="button" id="rename-list">Rename</button>
+        <button type="button" id="delete-list" class="button--danger">Delete list</button>
       </div>
-      <button type="button" id="save-prepared-file" class="button--primary prepared-file" hidden></button>
-      <p class="hint status" id="backup-status" role="status"></p>
-      <p class="hint">A backup file holds every item and photo. Restoring one adds its items to this device and updates any that were changed since; nothing here is deleted. The spreadsheet lists your items without photos, which is handy for insurance.</p>
-    </details>
+      <p class="status" id="list-status" role="status"></p>
+      <div class="toolbar" id="list-toolbar" role="search">
+        <div><label for="search">Search this list</label><input id="search" type="search" placeholder="Name, serial, notes…" autocomplete="off" enterkeyhint="search"></div>
+        <div><label for="sort">Sort</label><select id="sort"></select></div>
+      </div>
+      <ul class="card-list" id="item-list"></ul>
+      <div class="empty-state" id="no-items" hidden>
+        <p><b>This list is empty.</b></p>
+        <p>Tap <b>Add item</b> to add the first thing.</p>
+      </div>
+      <p class="empty-state" id="no-matches" hidden>Nothing in this list matches your search.</p>
+    </section>
   </div>
 </main>
 
-<button type="button" class="add-button button--primary" id="add-item">+ Add item</button>
+<button type="button" class="add-button button--primary" id="primary-action">+ New list</button>
+
+<dialog id="list-dialog" class="small-dialog" aria-labelledby="list-dialog-title">
+  <form id="list-form" novalidate>
+    <h2 id="list-dialog-title">New stash list</h2>
+    <label for="list-name">Name</label>
+    <input id="list-name" autocomplete="off" enterkeyhint="done" placeholder="e.g. Jewelry">
+    <p class="status status--error" id="list-dialog-status" role="alert"></p>
+    <div class="dialog-buttons">
+      <button type="button" id="list-cancel">Cancel</button>
+      <button type="submit" id="list-save" class="button--primary">Create</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="item-dialog" class="sheet" aria-labelledby="item-dialog-title">
   <div class="sheet-header">
@@ -97,31 +120,38 @@
   <form id="item-form" class="sheet-body" novalidate>
     <p class="status" id="item-status" role="status"></p>
     <div class="photo-field">
-      <ul class="photo-gallery" id="item-photos"></ul>
-      <label class="button file-button photo-add">+ Add photos<input type="file" id="item-photo-input" accept="image/*" multiple class="visually-hidden"></label>
+      <button type="button" class="photo-preview" id="item-photo-view" aria-label="View picture full size" hidden><img id="item-photo-image" alt=""></button>
+      <div class="photo-buttons">
+        <label class="button file-button"><span id="item-photo-label">+ Add picture</span><input type="file" id="item-photo-input" accept="image/*" class="visually-hidden"></label>
+        <button type="button" id="item-photo-remove" hidden>Remove picture</button>
+      </div>
     </div>
-    <div class="field-grid">
-      <div class="field--wide"><label for="item-name">Name</label><input id="item-name" required autocomplete="off" enterkeyhint="next" placeholder="e.g. Stand mixer"></div>
-      <div><label for="item-category">Category</label><input id="item-category" list="category-suggestions" autocomplete="off" placeholder="e.g. Kitchen"></div>
-      <div><label for="item-location">Location</label><input id="item-location" list="location-suggestions" autocomplete="off" placeholder="e.g. Garage"></div>
-      <div><label for="item-quantity">Quantity</label><input id="item-quantity" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
-      <div><label for="item-value">Value each ($)</label><input id="item-value" inputmode="decimal" autocomplete="off" placeholder="0.00"></div>
-      <div><label for="item-purchase-date">Purchase date</label><input id="item-purchase-date" type="date"></div>
+    <div class="fields">
+      <div><label for="item-name">Name</label><input id="item-name" required autocomplete="off" enterkeyhint="next" placeholder="e.g. Gold wedding band"></div>
+      <div><label for="item-description">Description</label><textarea id="item-description" rows="2" placeholder="e.g. 14k, size 9, engraved inside"></textarea></div>
       <div><label for="item-serial">Serial number</label><input id="item-serial" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
-      <div><label for="item-brand">Brand</label><input id="item-brand" autocomplete="off"></div>
-      <div><label for="item-model">Model</label><input id="item-model" autocomplete="off"></div>
-      <div class="field--wide"><label for="item-notes">Notes</label><textarea id="item-notes" rows="3"></textarea></div>
+      <div><label for="item-notes">Notes</label><textarea id="item-notes" rows="3"></textarea></div>
     </div>
-    <button type="button" id="item-delete" class="button--danger" hidden>Delete item</button>
+    <button type="button" id="item-delete" class="button--danger delete-item" hidden>Delete item</button>
   </form>
-  <datalist id="category-suggestions"></datalist>
-  <datalist id="location-suggestions"></datalist>
 </dialog>
 
-<dialog id="photo-viewer" class="photo-viewer" aria-label="Photo">
+<dialog id="photo-viewer" class="photo-viewer" aria-label="Picture">
   <img id="photo-viewer-image" alt="">
   <p>Tap anywhere to close</p>
 </dialog>
+
+<dialog id="file-ready" class="small-dialog" aria-labelledby="file-ready-title">
+  <h2 id="file-ready-title">Your backup is ready</h2>
+  <p class="hint" id="file-ready-name"></p>
+  <div class="dialog-buttons">
+    <button type="button" id="file-ready-cancel">Cancel</button>
+    <button type="button" id="file-ready-save" class="button--primary">Save file</button>
+  </div>
+</dialog>
+
+<!-- Filled in just before printing; only shown on paper. -->
+<section id="print-view"></section>
 
 </body>
 </html>

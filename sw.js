@@ -1,12 +1,12 @@
 /**
  * Service worker: keeps a copy of the app's own files so Stash opens with no connection.
  * Network first, so a new version shows up as soon as you're online; the saved copy is the
- * fallback. Only this site's files pass through here; your catalog itself lives in IndexedDB
- * and never touches the network.
+ * fallback. Only this site's files pass through here; your lists themselves live in IndexedDB
+ * and never touch the network.
  */
 
-const CACHE_NAME = 'stash-app-v1';
-// Every file the app needs to start. tests/serviceWorker.test.js checks this list is complete.
+const CACHE_NAME = 'stash-app-v2';
+// Every file the app needs to start. tests/appFiles.test.js checks this list is complete.
 const APP_FILES = [
   './',
   'index.html',
@@ -21,17 +21,19 @@ const APP_FILES = [
   'js/main.js',
   'js/domain/backup.js',
   'js/domain/catalog.js',
-  'js/domain/csv.js',
   'js/domain/format.js',
   'js/domain/items.js',
+  'js/domain/lists.js',
   'js/domain/photoData.js',
-  'js/ui/backupPanel.js',
+  'js/ui/backupActions.js',
   'js/ui/database.js',
   'js/ui/dom.js',
   'js/ui/files.js',
   'js/ui/itemEditor.js',
   'js/ui/itemList.js',
+  'js/ui/listDialog.js',
   'js/ui/photos.js',
+  'js/ui/printView.js',
 ];
 
 self.addEventListener('install', (event) => {
