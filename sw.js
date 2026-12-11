@@ -5,7 +5,7 @@
  * and never touch the network.
  */
 
-const CACHE_NAME = 'stash-app-v2';
+const CACHE_NAME = 'stash-app-v3';
 // Every file the app needs to start. tests/appFiles.test.js checks this list is complete.
 const APP_FILES = [
   './',
@@ -22,6 +22,7 @@ const APP_FILES = [
   'js/domain/backup.js',
   'js/domain/catalog.js',
   'js/domain/format.js',
+  'js/domain/identity.js',
   'js/domain/items.js',
   'js/domain/lists.js',
   'js/domain/photoData.js',
@@ -32,6 +33,7 @@ const APP_FILES = [
   'js/ui/itemEditor.js',
   'js/ui/itemList.js',
   'js/ui/listDialog.js',
+  'js/ui/personalize.js',
   'js/ui/photos.js',
   'js/ui/printView.js',
 ];

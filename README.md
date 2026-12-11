@@ -8,6 +8,7 @@ Lists of the things you own, with pictures, as a Home Screen app. Make as many s
 - **Items:** name, description, serial number, notes and a picture (taken on the spot or picked from your library, shrunk to about 1600 px to save space); search within a list
 - **Back up** one list or all of them to a file through the share sheet (Files, iCloud Drive, AirDrop, email), and **restore** from that file if the app's data is ever cleared, or to move to a new phone. Restoring adds what's missing and updates what changed; it never deletes anything.
 - **Print** a list as a table with pictures, serial numbers and notes, or save it as a PDF from the print screen
+- **Personalize** the app's name and Home Screen picture on each device, using your own photo (cropped and saved on the device only, never uploaded)
 - Reminds you when a list hasn't been backed up in 30 days
 - Works offline once it's been opened; light and dark mode
 
@@ -16,6 +17,8 @@ Lists of the things you own, with pictures, as a Home Screen app. Make as many s
 1. Open the site in Safari.
 2. Tap **Share**, then **Add to Home Screen**.
 3. From then on, open Stash from the Home Screen icon. On iPhone, the Home Screen app has **its own storage, separate from Safari**, so add your lists there.
+
+To use your own name and picture, open **Personalize** in Safari and save them *before* step 2. iPhone copies the name and picture when the app is added, so changing them later means removing and re-adding it. Removing a Home Screen app deletes its data, so back up first and restore afterwards. The name travels to the installed app in its address (`?name=…`), because the installed app starts with storage separate from Safari's; that's why the manifest has no fixed `start_url`.
 
 Because the data lives only on the device, deleting the app or losing the phone loses your lists. Back up now and then and keep the file somewhere else.
 

@@ -20,7 +20,7 @@ const PHOTO_TYPE = 'image/jpeg';
  * @param {Blob} file
  * @returns {Promise<HTMLImageElement>} Decoded, with the photo's own rotation applied by the browser.
  */
-async function decodeImage(file) {
+export async function decodeImage(file) {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -60,6 +60,24 @@ export async function makePhoto(file, id) {
   const image = await decodeImage(file);
   const [full, thumb] = await Promise.all([shrink(image, FULL_EDGE_PX, FULL_QUALITY), shrink(image, THUMB_EDGE_PX, THUMB_QUALITY)]);
   return { id, full, thumb };
+}
+
+/**
+ * @param {Blob} file
+ * @param {number} size
+ * @returns {Promise<string>} The middle square of the picture as a PNG data URL, size × size.
+ */
+export async function cropToSquare(file, size) {
+  const image = await decodeImage(file);
+  const side = Math.min(image.naturalWidth, image.naturalHeight);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas drawing is not available.');
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+  return canvas.toDataURL('image/png');
 }
 
 /** @type {Map<string, Promise<string | null>>} */

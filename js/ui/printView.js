@@ -6,7 +6,9 @@
  */
 import { sortItems } from '../domain/catalog.js';
 import { formatShortDate, plural } from '../domain/format.js';
+import { printKicker } from '../domain/identity.js';
 import { createElement, getElement } from './dom.js';
+import { appName } from './personalize.js';
 import { thumbnailUrl } from './photos.js';
 
 /** @typedef {import('../domain/items.js').Item} Item */
@@ -62,7 +64,7 @@ export async function printList(list, items) {
   section.replaceChildren(
     createElement('header', { className: 'print-header' }, [
       createElement('div', {}, [
-        createElement('p', { className: 'print-kicker', text: 'Stash inventory' }),
+        createElement('p', { className: 'print-kicker', text: printKicker(appName()) }),
         createElement('h1', { text: list.name }),
       ]),
       createElement('div', { className: 'print-meta' }, [

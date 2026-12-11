@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <!-- The page may only load its own files and can't send data anywhere else. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; connect-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Stash</title>
 <meta name="description" content="Lists of the things you own, with pictures, stored only on your device.">
 <meta name="theme-color" content="#0f6e63">
@@ -35,6 +35,7 @@
       <details class="guide">
         <summary>How to use it</summary>
         <ol>
+          <li><b>Want your own name or picture for the icon?</b> Set them under <b>Personalize</b> below before adding it to your Home Screen.</li>
           <li><b>Add it to your Home Screen first.</b> On iPhone, tap Share, then “Add to Home Screen”, and open Stash from there from now on. The Home Screen app keeps its own data, separate from Safari.</li>
           <li>Tap <b>New list</b> and name it, e.g. Jewelry or Food storage. Make as many lists as you like.</li>
           <li>Open a list and tap <b>Add item</b>. Give it a name; a description, serial number, notes and a picture are optional.</li>
@@ -60,6 +61,23 @@
         <p><b>No stash lists yet.</b></p>
         <p>Tap <b>New list</b> to start one, e.g. Jewelry, Food storage or Tools.</p>
       </div>
+
+      <details class="collapsible" id="personalize-section">
+        <summary><span>Personalize</span></summary>
+        <p class="hint">Give the app your own name and Home Screen picture on this device. The picture is cropped and saved only on this phone; it isn’t uploaded anywhere.</p>
+        <div class="personalize-row">
+          <img id="icon-preview" class="icon-preview" alt="Home Screen picture" width="96" height="96">
+          <div class="personalize-controls">
+            <label class="button file-button">Use my own photo<input type="file" id="icon-input" accept="image/*" class="visually-hidden"></label>
+            <button type="button" id="icon-reset" hidden>Use standard icon</button>
+          </div>
+        </div>
+        <label for="app-name">App name</label>
+        <input id="app-name" maxlength="30" autocomplete="off" placeholder="Stash">
+        <div class="button-row"><button type="button" id="personalize-save" class="button--primary">Save</button></div>
+        <p class="hint status" id="personalize-status" role="status"></p>
+        <p class="hint" id="personalize-next"></p>
+      </details>
 
       <details class="collapsible" id="backup-section">
         <summary><span>Backup &amp; restore</span></summary>

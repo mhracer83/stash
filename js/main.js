@@ -11,6 +11,7 @@ import { createBackupActions, lastBackupOf } from './ui/backupActions.js';
 import { deleteItems, deleteList, loadCatalog, requestPersistentStorage, saveChanges, storageUsedBytes } from './ui/database.js';
 import { getButton, getElement, getInput, getSelect, setSelectOptions } from './ui/dom.js';
 import { createItemEditor } from './ui/itemEditor.js';
+import { appName, setupPersonalize } from './ui/personalize.js';
 import { onCardOpen, renderItemCards, renderListCards } from './ui/itemList.js';
 import { createListDialog } from './ui/listDialog.js';
 import { forgetThumbnails } from './ui/photos.js';
@@ -21,7 +22,6 @@ import { printList } from './ui/printView.js';
 
 const SORT_KEY_STORAGE = 'stash.sort';
 const LIST_ROUTE = /^#list\/(.+)$/;
-const APP_TITLE = 'Stash';
 
 const el = {
   title: getElement('page-title'),
@@ -115,8 +115,9 @@ function render() {
   el.homeIntro.hidden = Boolean(list);
   el.listView.hidden = !list;
   el.backButton.hidden = !list;
-  el.title.textContent = list ? list.name : APP_TITLE;
-  document.title = list ? `${list.name} · ${APP_TITLE}` : APP_TITLE;
+  const name = appName();
+  el.title.textContent = list ? list.name : name;
+  document.title = list ? `${list.name} · ${name}` : name;
   el.primaryAction.textContent = list ? '+ Add item' : '+ New list';
   if (list) renderList(list);
   else renderHome();
@@ -143,6 +144,8 @@ function openList(listId) {
   location.hash = `list/${encodeURIComponent(listId)}`;
   window.scrollTo(0, 0);
 }
+
+setupPersonalize({ onChange: render });
 
 const backups = createBackupActions();
 
