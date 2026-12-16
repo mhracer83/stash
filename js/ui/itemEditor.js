@@ -1,8 +1,9 @@
 // @ts-check
-/** The add/edit sheet: name, description, serial number, notes and one picture. */
-import { createItem, updateItem, validateFields } from '../domain/items.js';
+/** The add/edit sheet: name, description, serial number, quantity, notes and one picture. */
+import { cleanLine, createItem, updateItem, validateFields } from '../domain/items.js';
+import { DEFAULT_QUANTITY, DEFAULT_UNIT, isQuantityUnit, parseQuantity, QUANTITY_UNITS, stepQuantity } from '../domain/quantity.js';
 import { loadPhoto } from './database.js';
-import { getButton, getDialog, getElement, getForm, getImage, getInput, getTextArea } from './dom.js';
+import { getButton, getDialog, getElement, getForm, getImage, getInput, getSelect, getTextArea, setSelectOptions } from './dom.js';
 import { appName } from './personalize.js';
 import { makePhoto, thumbnailUrl } from './photos.js';
 
@@ -19,6 +20,9 @@ import { makePhoto, thumbnailUrl } from './photos.js';
  * @property {(item: Item, addedPhoto: PhotoRecord | null, removedPhotoId: string | null) => Promise<void>} onSave
  * @property {(item: Item) => Promise<void>} onDelete
  */
+
+/** What a new item's sheet starts with. */
+const NEW_ITEM_FIELDS = Object.freeze({ name: '', description: '', serial: '', quantity: DEFAULT_QUANTITY, unit: DEFAULT_UNIT, notes: '' });
 
 /**
  * @param {unknown} error
@@ -51,8 +55,11 @@ export function createItemEditor(callbacks) {
     name: getInput('item-name'),
     description: getTextArea('item-description'),
     serial: getInput('item-serial'),
+    quantity: getInput('item-quantity'),
+    unit: getSelect('item-unit'),
     notes: getTextArea('item-notes'),
   };
+  setSelectOptions(fields.unit, QUANTITY_UNITS.map(({ key, label }) => ({ value: key, label })));
 
   /** @type {Item | null} */
   let editing = null;
@@ -113,10 +120,13 @@ export function createItemEditor(callbacks) {
     busy = false;
     title.textContent = item ? 'Edit item' : 'Add item';
     deleteButton.hidden = !item;
-    fields.name.value = item?.name ?? '';
-    fields.description.value = item?.description ?? '';
-    fields.serial.value = item?.serial ?? '';
-    fields.notes.value = item?.notes ?? '';
+    const shown = item ?? NEW_ITEM_FIELDS;
+    fields.name.value = shown.name;
+    fields.description.value = shown.description;
+    fields.serial.value = shown.serial;
+    fields.quantity.value = String(shown.quantity);
+    fields.unit.value = shown.unit;
+    fields.notes.value = shown.notes;
     setStatus('');
     renderPhoto();
     updateButtons();
@@ -129,9 +139,21 @@ export function createItemEditor(callbacks) {
     name: fields.name.value,
     description: fields.description.value,
     serial: fields.serial.value,
+    quantity: parseQuantity(fields.quantity.value),
+    unit: isQuantityUnit(fields.unit.value) ? fields.unit.value : DEFAULT_UNIT,
     notes: fields.notes.value,
     photoId: photo?.id ?? null,
   });
+
+  /** @param {ItemFields} data Fields that failed validateFields; a missing name comes first. */
+  const focusFirstProblem = (data) => (cleanLine(data.name) ? fields.quantity : fields.name).focus();
+
+  /** @param {number} delta */
+  const stepQuantityBy = (delta) => {
+    fields.quantity.value = String(stepQuantity(parseQuantity(fields.quantity.value), delta));
+  };
+  getButton('item-quantity-down').addEventListener('click', () => stepQuantityBy(-1));
+  getButton('item-quantity-up').addEventListener('click', () => stepQuantityBy(1));
 
   photoInput.addEventListener('change', async () => {
     const file = photoInput.files?.[0];
@@ -182,7 +204,7 @@ export function createItemEditor(callbacks) {
     const problems = validateFields(data);
     if (problems.length) {
       setStatus(problems.join(' '), true);
-      fields.name.focus();
+      focusFirstProblem(data);
       return;
     }
     const now = new Date();

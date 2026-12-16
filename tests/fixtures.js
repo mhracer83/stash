@@ -9,7 +9,7 @@ import { createList } from '../js/domain/lists.js';
 export const DEFAULT_TIME = '2026-01-01T00:00:00.000Z';
 
 /** @type {ItemFields} */
-export const BLANK_FIELDS = Object.freeze({ name: '', description: '', serial: '', notes: '', photoId: null });
+export const BLANK_FIELDS = Object.freeze({ name: '', description: '', serial: '', quantity: 1, unit: 'each', notes: '', photoId: null });
 
 /**
  * @param {Partial<ItemFields>} fields

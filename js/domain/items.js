@@ -2,6 +2,9 @@
 /**
  * An item in a stash list and the rules for a valid one. Pure: no DOM or storage.
  */
+import { DEFAULT_QUANTITY, DEFAULT_UNIT, isQuantityUnit, isValidQuantity, QUANTITY_PROBLEM } from './quantity.js';
+
+/** @typedef {import('./quantity.js').QuantityUnit} QuantityUnit */
 
 /**
  * What the person fills in for an item.
@@ -9,6 +12,8 @@
  * @property {string} name
  * @property {string} description
  * @property {string} serial
+ * @property {number} quantity Checked with validateFields.
+ * @property {QuantityUnit} unit
  * @property {string} notes
  * @property {string | null} photoId The item's picture, if it has one.
  */
@@ -46,8 +51,23 @@ export const readTimestamp = (value) => (typeof value === 'string' && !Number.is
  * @returns {string[]} What's wrong, in words for the person; empty when the fields are fine.
  */
 export function validateFields(fields) {
-  return cleanLine(fields.name) ? [] : ['Give the item a name.'];
+  return [
+    ...(cleanLine(fields.name) ? [] : ['Give the item a name.']),
+    ...(isValidQuantity(fields.quantity) ? [] : [QUANTITY_PROBLEM]),
+  ];
 }
+
+/**
+ * @param {unknown} value
+ * @returns {number} The saved quantity, or the default when it's missing or unusable.
+ */
+const readQuantity = (value) => (isValidQuantity(value) ? value : DEFAULT_QUANTITY);
+
+/**
+ * @param {unknown} value
+ * @returns {QuantityUnit}
+ */
+const readUnit = (value) => (isQuantityUnit(value) ? value : DEFAULT_UNIT);
 
 /**
  * @param {ItemFields} fields
@@ -57,6 +77,8 @@ const cleanFields = (fields) => ({
   name: cleanLine(fields.name),
   description: cleanText(fields.description),
   serial: cleanLine(fields.serial),
+  quantity: readQuantity(fields.quantity),
+  unit: readUnit(fields.unit),
   notes: cleanText(fields.notes),
   photoId: fields.photoId || null,
 });
@@ -102,6 +124,9 @@ export function normalizeItem(raw) {
     name,
     description: cleanText(raw.description),
     serial: cleanLine(raw.serial),
+    // Items saved before quantities existed count as one of each.
+    quantity: readQuantity(raw.quantity),
+    unit: readUnit(raw.unit),
     notes: cleanText(raw.notes),
     photoId,
     createdAt,

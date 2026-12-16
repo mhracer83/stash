@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { isBackupDue, nameBackupFile, parseBackup, planImport, serializeBackup } from '../js/domain/backup.js';
 import { updateItem } from '../js/domain/items.js';
-import { renameList } from '../js/domain/lists.js';
+import { renameList, setListCover } from '../js/domain/lists.js';
 import { base64ToBlob, blobToBase64, fitWithin } from '../js/domain/photoData.js';
 import { BLANK_FIELDS, makeItem, makeList } from './fixtures.js';
 
@@ -67,7 +67,7 @@ test('planImport adds what’s missing, updates what’s newer, and deletes noth
       photos: [],
     },
   );
-  assert.deepEqual(plan.listWrites.map((list) => list.name), ['Rings', 'Food storage']);
+  assert.deepEqual(plan.listWrites.map((write) => write.list.name), ['Rings', 'Food storage']);
   assert.equal(plan.newLists, 1);
   assert.equal(plan.unchangedItems, 2);
   assert.deepEqual(plan.itemWrites.map((write) => [write.item.id, write.isNew, write.removedPhotoId]), [['changed', false, 'old'], ['rice', true, null]]);
@@ -92,4 +92,21 @@ test('pictures survive the trip through base64', async () => {
   const back = base64ToBlob(await blobToBase64(new Blob([bytes], { type: 'image/jpeg' })), 'image/jpeg');
   assert.equal(back.type, 'image/jpeg');
   assert.deepEqual(new Uint8Array(await back.arrayBuffer()), bytes);
+});
+
+test('a newer list picture in a backup replaces the one on the device', () => {
+  const earlier = new Date('2026-02-01T00:00:00Z');
+  const later = new Date('2026-08-01T00:00:00Z');
+  const backup = { lists: [setListCover(jewelry, 'c2', later)], items: [], photos: [photo('c2')] };
+  const plan = planImport({ lists: [setListCover(jewelry, 'c1', earlier)], items: [] }, backup);
+  assert.deepEqual(plan.listWrites.map((write) => [write.list.coverPhotoId, write.removedPhotoId]), [['c2', 'c1']]);
+});
+
+test('a list picture missing from a backup never deletes the one on the device', () => {
+  const earlier = new Date('2026-02-01T00:00:00Z');
+  const later = new Date('2026-08-01T00:00:00Z');
+  const tools = makeList('Tools', { id: 't' });
+  const backup = { lists: [setListCover(renameList(jewelry, 'Rings', later), 'gone', later), setListCover(tools, 'gone', later)], items: [], photos: [] };
+  const plan = planImport({ lists: [setListCover(jewelry, 'c1', earlier)], items: [] }, backup);
+  assert.deepEqual(plan.listWrites.map((write) => [write.list.name, write.list.coverPhotoId, write.removedPhotoId]), [['Rings', 'c1', null], ['Tools', null, null]]);
 });

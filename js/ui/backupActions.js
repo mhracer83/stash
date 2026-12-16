@@ -127,7 +127,7 @@ export function createBackupActions() {
         const listIds = new Set(lists.map((list) => list.id));
         const [catalog, photos] = await Promise.all([loadCatalog(), loadAllPhotos()]);
         const items = catalog.items.filter((item) => listIds.has(item.listId));
-        const used = new Set(items.map((item) => item.photoId));
+        const used = new Set([...items.map((item) => item.photoId), ...lists.map((list) => list.coverPhotoId)]);
         const encoded = await Promise.all(photos.filter((photo) => used.has(photo.id)).map(encodePhoto));
         const now = new Date();
         const text = serializeBackup({ lists: [...lists], items, photos: encoded }, now);
@@ -155,10 +155,15 @@ export function createBackupActions() {
       try {
         const plan = planImport(await loadCatalog(), backup);
         const photosById = new Map(backup.photos.map((photo) => [photo.id, photo]));
-        await saveChanges({ lists: plan.listWrites });
         /** @type {string[]} */
         const changedPhotoIds = [];
-        // One item at a time keeps memory low with many pictures, and keeps what's done if space runs out.
+        // One list or item at a time keeps memory low with many pictures, and keeps what's done if space runs out.
+        for (const { list, removedPhotoId } of plan.listWrites) {
+          const photo = list.coverPhotoId ? photosById.get(list.coverPhotoId) : undefined;
+          await saveChanges({ lists: [list], addedPhotos: photo ? [decodePhoto(photo)] : [], removedPhotoIds: removedPhotoId ? [removedPhotoId] : [] });
+          if (photo) changedPhotoIds.push(photo.id);
+          if (removedPhotoId) changedPhotoIds.push(removedPhotoId);
+        }
         for (const { item, removedPhotoId } of plan.itemWrites) {
           const photo = item.photoId ? photosById.get(item.photoId) : undefined;
           await saveChanges({ items: [item], addedPhotos: photo ? [decodePhoto(photo)] : [], removedPhotoIds: removedPhotoId ? [removedPhotoId] : [] });

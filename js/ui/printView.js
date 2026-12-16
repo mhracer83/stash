@@ -6,6 +6,7 @@
  */
 import { sortItems } from '../domain/catalog.js';
 import { formatShortDate, plural } from '../domain/format.js';
+import { formatQuantity } from '../domain/quantity.js';
 import { createElement, getElement } from './dom.js';
 import { appName } from './personalize.js';
 import { thumbnailUrl } from './photos.js';
@@ -18,6 +19,7 @@ const COLUMNS = [
   { title: 'Picture', className: 'print-photo' },
   { title: 'Item', className: 'print-item' },
   { title: 'Serial no.', className: 'print-serial' },
+  { title: 'Quantity', className: 'print-quantity' },
   { title: 'Notes', className: 'print-notes' },
 ];
 
@@ -47,6 +49,7 @@ async function renderRow(item, index) {
       ...(item.description ? [createElement('div', { className: 'print-description', text: item.description })] : []),
     ]),
     textCell(item.serial, 'print-serial'),
+    textCell(formatQuantity(item.quantity, item.unit), 'print-quantity'),
     textCell(item.notes, 'print-notes'),
   ]);
 }

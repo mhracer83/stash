@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { searchItems, sortItems } from '../js/domain/catalog.js';
-import { adoptOrphans, groupByList, normalizeList, renameList, sortLists, validateListName } from '../js/domain/lists.js';
+import { adoptOrphans, groupByList, listCoverPhotoIds, normalizeList, renameList, setListCover, sortLists, validateListName } from '../js/domain/lists.js';
 import { makeItem, makeList } from './fixtures.js';
 
 const jewelry = makeList('Jewelry', { id: 'j' });
@@ -63,4 +63,17 @@ test('searchItems matches every word across all fields, ignoring case', () => {
 test('sortItems by name (numbers in order) and newest first', () => {
   assert.deepEqual(sortItems(items, 'name').map((item) => item.name), ['Box 2', 'Box 10', 'Gold ring', 'Watch']);
   assert.deepEqual(sortItems(items, 'newest').map((item) => item.name), ['Box 2', 'Gold ring', 'Box 10', 'Watch']);
+});
+
+test('listCoverPhotoIds: a fixed picture, or else the items’ pictures by name', () => {
+  const listItems = [makeItem({ name: 'Watch', photoId: 'w' }), makeItem({ name: 'Bare' }), makeItem({ name: 'Anklet', photoId: 'a' })];
+  assert.deepEqual(listCoverPhotoIds(jewelry, listItems), ['a', 'w']);
+  const fixed = setListCover(jewelry, 'cover', new Date('2026-05-01T00:00:00Z'));
+  assert.deepEqual(listCoverPhotoIds(fixed, listItems), ['cover']);
+  assert.equal(fixed.updatedAt, '2026-05-01T00:00:00.000Z');
+});
+
+test('normalizeList keeps a fixed picture and defaults to rotating', () => {
+  assert.equal(normalizeList({ id: 'x', name: 'Ammo', coverPhotoId: 'p1' })?.coverPhotoId, 'p1');
+  assert.equal(normalizeList({ id: 'x', name: 'Ammo' })?.coverPhotoId, null);
 });

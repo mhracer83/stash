@@ -3,7 +3,14 @@
 import { cleanLine, isPlainObject, readTimestamp } from './items.js';
 
 /** @typedef {import('./items.js').Item} Item */
-/** @typedef {{ id: string, name: string, createdAt: string, updatedAt: string }} StashList */
+/**
+ * @typedef {object} StashList
+ * @property {string} id
+ * @property {string} name
+ * @property {string | null} coverPhotoId The list's own fixed picture; null rotates through its items' pictures.
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ */
 
 export const RECOVERED_LIST_NAME = 'My stash';
 const EPOCH_ISO = new Date(0).toISOString();
@@ -32,7 +39,7 @@ export function validateListName(name, lists, renamingId = null) {
  */
 export function createList(name, id, now) {
   const timestamp = now.toISOString();
-  return { id, name: cleanLine(name), createdAt: timestamp, updatedAt: timestamp };
+  return { id, name: cleanLine(name), coverPhotoId: null, createdAt: timestamp, updatedAt: timestamp };
 }
 
 /**
@@ -44,6 +51,25 @@ export function createList(name, id, now) {
 export const renameList = (list, name, now) => ({ ...list, name: cleanLine(name), updatedAt: now.toISOString() });
 
 /**
+ * @param {StashList} list
+ * @param {string | null} coverPhotoId A fixed picture, or null to rotate through the items' pictures.
+ * @param {Date} now
+ * @returns {StashList}
+ */
+export const setListCover = (list, coverPhotoId, now) => ({ ...list, coverPhotoId, updatedAt: now.toISOString() });
+
+/**
+ * @param {StashList} list
+ * @param {ReadonlyArray<Item>} items The list's items.
+ * @returns {string[]} The pictures its card shows: its fixed one, or else its items' in name order.
+ */
+export function listCoverPhotoIds(list, items) {
+  if (list.coverPhotoId) return [list.coverPhotoId];
+  return [...items]
+    .sort((first, second) => collator.compare(first.name, second.name))
+    .flatMap((item) => (item.photoId ? [item.photoId] : []));
+}
+/**
  * @param {unknown} raw
  * @returns {StashList | null}
  */
@@ -53,7 +79,8 @@ export function normalizeList(raw) {
   const name = cleanLine(raw.name);
   if (!id || !name) return null;
   const createdAt = readTimestamp(raw.createdAt) ?? EPOCH_ISO;
-  return { id, name, createdAt, updatedAt: readTimestamp(raw.updatedAt) ?? createdAt };
+  const coverPhotoId = typeof raw.coverPhotoId === 'string' && raw.coverPhotoId ? raw.coverPhotoId : null;
+  return { id, name, coverPhotoId, createdAt, updatedAt: readTimestamp(raw.updatedAt) ?? createdAt };
 }
 
 /**

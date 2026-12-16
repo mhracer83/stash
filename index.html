@@ -38,7 +38,7 @@
           <li><b>Want your own name or picture for the icon?</b> Set them under <b>Personalize</b> below before adding it to your Home Screen.</li>
           <li><b>Add it to your Home Screen first.</b> On iPhone, tap Share, then “Add to Home Screen”, and open <span class="app-name">Stash</span> from there from now on. The Home Screen app keeps its own data, separate from Safari.</li>
           <li>Tap <b>New list</b> and name it, e.g. Jewelry or Food storage. Make as many lists as you like.</li>
-          <li>Open a list and tap <b>Add item</b>. Give it a name; a description, serial number, notes and a picture are optional.</li>
+          <li>Open a list and tap <b>Add item</b>. Give it a name; a description, serial number, quantity, notes and a picture are optional.</li>
           <li><b>Print</b> a list as a table with pictures, or save it as a PDF from the print screen.</li>
           <li>Your lists exist only on this device. <b>Back up</b> now and then and keep the file somewhere safe, like iCloud Drive. If the app’s data is ever cleared, <b>Restore from backup</b> brings it back.</li>
         </ol>
@@ -105,6 +105,7 @@
         <button type="button" id="print-list">Print</button>
         <button type="button" id="backup-list">Back up</button>
         <button type="button" id="rename-list">Rename</button>
+        <button type="button" id="list-cover">Picture</button>
         <button type="button" id="delete-list" class="button--danger">Delete list</button>
       </div>
       <p class="status" id="list-status" role="status"></p>
@@ -137,6 +138,27 @@
   </form>
 </dialog>
 
+<dialog id="cover-dialog" class="small-dialog" aria-labelledby="cover-dialog-title">
+  <form id="cover-form" novalidate>
+    <h2 id="cover-dialog-title">List picture</h2>
+    <p class="hint">The picture on this list’s card on the home screen.</p>
+    <fieldset class="choice-group">
+      <legend class="visually-hidden">Picture</legend>
+      <label class="choice"><input type="radio" name="cover-mode" id="cover-mode-rotate"> Rotate through the items’ pictures</label>
+      <label class="choice"><input type="radio" name="cover-mode" id="cover-mode-fixed"> One picture</label>
+    </fieldset>
+    <div id="cover-fixed" hidden>
+      <div class="cover-choices" id="cover-choices"></div>
+      <label class="button file-button">Use another photo<input type="file" id="cover-input" accept="image/*" class="visually-hidden"></label>
+    </div>
+    <p class="status" id="cover-status" role="status"></p>
+    <div class="dialog-buttons">
+      <button type="button" id="cover-cancel">Cancel</button>
+      <button type="submit" id="cover-save" class="button--primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="item-dialog" class="sheet" aria-labelledby="item-dialog-title">
   <div class="sheet-header">
     <button type="button" id="item-cancel">Cancel</button>
@@ -156,6 +178,17 @@
       <div><label for="item-name">Name</label><input id="item-name" required autocomplete="off" enterkeyhint="next" placeholder="e.g. Gold wedding band"></div>
       <div><label for="item-description">Description</label><textarea id="item-description" rows="2" placeholder="e.g. 14k, size 9, engraved inside"></textarea></div>
       <div><label for="item-serial">Serial number</label><input id="item-serial" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+      <div>
+        <label for="item-quantity">Quantity</label>
+        <div class="quantity-field">
+          <div class="stepper">
+            <button type="button" id="item-quantity-down" aria-label="One fewer">−</button>
+            <input id="item-quantity" type="number" inputmode="numeric" min="1" max="9999" step="1" autocomplete="off">
+            <button type="button" id="item-quantity-up" aria-label="One more">+</button>
+          </div>
+          <select id="item-unit" aria-label="Quantity label"></select>
+        </div>
+      </div>
       <div><label for="item-notes">Notes</label><textarea id="item-notes" rows="3"></textarea></div>
     </div>
     <button type="button" id="item-delete" class="button--danger delete-item" hidden>Delete item</button>

@@ -16,9 +16,10 @@ import { normalizeList } from './lists.js';
  */
 /** @typedef {{ lists: StashList[], items: Item[], photos: EncodedPhoto[] }} BackupContents */
 /** @typedef {{ item: Item, removedPhotoId: string | null, isNew: boolean }} ItemWrite */
+/** @typedef {{ list: StashList, removedPhotoId: string | null }} ListWrite */
 /**
  * @typedef {object} ImportPlan
- * @property {StashList[]} listWrites Lists to add or rename.
+ * @property {ListWrite[]} listWrites Lists to add or change, with any fixed picture they replace.
  * @property {ItemWrite[]} itemWrites
  * @property {number} newLists
  * @property {number} unchangedItems Items already the same or newer on this device.
@@ -79,7 +80,8 @@ function readById(raw, read) {
 
 /**
  * Reads a backup file's text. Unreadable lists, items and pictures are dropped, as are items
- * whose list isn't in the file and references to pictures the file doesn't contain.
+ * whose list isn't in the file and item references to pictures the file doesn't contain. A list's
+ * missing picture is sorted out by planImport, which can keep the one on the device.
  * @param {string} text
  * @returns {BackupContents | null} Null if it isn't a Stash backup this version can read.
  */
@@ -93,12 +95,13 @@ export function parseBackup(text) {
     return null;
   }
   if (!isPlainObject(data) || data.format !== BACKUP_FORMAT || data.version !== BACKUP_VERSION) return null;
-  const lists = readById(data.lists, normalizeList);
   const photos = readById(data.photos, parsePhoto);
+  const lists = [...readById(data.lists, normalizeList).values()];
+  const listIds = new Set(lists.map((list) => list.id));
   const items = [...readById(data.items, normalizeItem).values()]
-    .filter((item) => lists.has(item.listId))
+    .filter((item) => listIds.has(item.listId))
     .map((item) => (item.photoId && !photos.has(item.photoId) ? { ...item, photoId: null } : item));
-  return { lists: [...lists.values()], items, photos: [...photos.values()] };
+  return { lists, items, photos: [...photos.values()] };
 }
 
 /**
@@ -117,10 +120,18 @@ const isNewer = (incoming, existing) => Date.parse(incoming.updatedAt) > Date.pa
 export function planImport(current, backup) {
   const listsById = new Map(current.lists.map((list) => [list.id, list]));
   const itemsById = new Map(current.items.map((item) => [item.id, item]));
-  const listWrites = backup.lists.filter((list) => {
-    const existing = listsById.get(list.id);
-    return !existing || isNewer(list, existing);
-  });
+  const backupPhotoIds = new Set(backup.photos.map((photo) => photo.id));
+  /** @type {ListWrite[]} */
+  const listWrites = [];
+  for (const incoming of backup.lists) {
+    const existing = listsById.get(incoming.id);
+    if (existing && !isNewer(incoming, existing)) continue;
+    const oldCover = existing?.coverPhotoId ?? null;
+    // A picture the file doesn't carry can't replace the one here, so this device's is kept.
+    const isCoverMissing = incoming.coverPhotoId !== null && !backupPhotoIds.has(incoming.coverPhotoId);
+    const list = isCoverMissing ? { ...incoming, coverPhotoId: oldCover } : incoming;
+    listWrites.push({ list, removedPhotoId: oldCover && oldCover !== list.coverPhotoId ? oldCover : null });
+  }
   /** @type {ItemWrite[]} */
   const itemWrites = [];
   let unchangedItems = 0;
@@ -135,7 +146,7 @@ export function planImport(current, backup) {
       unchangedItems += 1;
     }
   }
-  return { listWrites, itemWrites, newLists: listWrites.filter((list) => !listsById.has(list.id)).length, unchangedItems };
+  return { listWrites, itemWrites, newLists: listWrites.filter((write) => !listsById.has(write.list.id)).length, unchangedItems };
 }
 
 /**

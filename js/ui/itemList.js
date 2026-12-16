@@ -1,25 +1,63 @@
 // @ts-check
-/** Cards for the items in a list, and for the lists on the home screen. */
+/**
+ * Cards for the items in a list, and for the lists on the home screen. A list card without
+ * a fixed picture rotates through its items' pictures.
+ */
 import { plural } from '../domain/format.js';
+import { listCoverPhotoIds } from '../domain/lists.js';
 import { createElement } from './dom.js';
 import { thumbnailUrl } from './photos.js';
 
 /** @typedef {import('../domain/items.js').Item} Item */
 /** @typedef {import('../domain/lists.js').StashList} StashList */
+/** @typedef {{ thumb: HTMLElement, photoIds: string[], shown: number }} CoverRotation */
+
+const COVER_ROTATION_MS = 3500;
+
+/** @type {CoverRotation[]} */
+let coverRotations = [];
+/** @type {ReturnType<typeof setInterval> | null} */
+let coverTimer = null;
+
+/**
+ * @param {HTMLElement} thumb
+ * @param {string} photoId
+ */
+function showThumbPhoto(thumb, photoId) {
+  thumbnailUrl(photoId).then((url) => {
+    if (!url) return;
+    const image = thumb.querySelector('img');
+    if (image) image.src = url;
+    else thumb.replaceChildren(createElement('img', { attributes: { src: url, alt: '' } }));
+  });
+}
 
 /**
  * @param {string} name Its first letter stands in when there's no picture.
- * @param {string | null} photoId
+ * @param {string | null | undefined} photoId
  * @returns {HTMLElement}
  */
 function renderThumb(name, photoId) {
   const thumb = createElement('span', { className: 'card-thumb', text: name.charAt(0).toLocaleUpperCase() });
-  if (photoId) {
-    thumbnailUrl(photoId).then((url) => {
-      if (url) thumb.replaceChildren(createElement('img', { attributes: { src: url, alt: '' } }));
-    });
-  }
+  if (photoId) showThumbPhoto(thumb, photoId);
   return thumb;
+}
+
+function advanceCovers() {
+  // Nothing to animate while the app is in the background or the home screen is hidden.
+  if (document.hidden) return;
+  for (const rotation of coverRotations) {
+    if (rotation.thumb.offsetParent === null) continue;
+    rotation.shown = (rotation.shown + 1) % rotation.photoIds.length;
+    showThumbPhoto(rotation.thumb, rotation.photoIds[rotation.shown]);
+  }
+}
+
+/** @param {CoverRotation[]} rotations Replaces any running from an earlier render. */
+function startCoverRotations(rotations) {
+  coverRotations = rotations;
+  if (coverTimer !== null) clearInterval(coverTimer);
+  coverTimer = rotations.length ? setInterval(advanceCovers, COVER_ROTATION_MS) : null;
 }
 
 /**
@@ -57,13 +95,18 @@ export function renderItemCards(container, items) {
  * @param {Map<string, Item[]>} itemsByList
  */
 export function renderListCards(container, lists, itemsByList) {
+  /** @type {CoverRotation[]} */
+  const rotations = [];
   container.replaceChildren(
     ...lists.map((list) => {
       const items = itemsByList.get(list.id) ?? [];
-      const cover = items.find((item) => item.photoId)?.photoId ?? null;
-      return renderCard(list.id, renderThumb(list.name, cover), list.name, [plural(items.length, 'item')], '›');
+      const photoIds = listCoverPhotoIds(list, items);
+      const thumb = renderThumb(list.name, photoIds[0]);
+      if (photoIds.length > 1) rotations.push({ thumb, photoIds, shown: 0 });
+      return renderCard(list.id, thumb, list.name, [plural(items.length, 'item')], '›');
     }),
   );
+  startCoverRotations(rotations);
 }
 
 /**

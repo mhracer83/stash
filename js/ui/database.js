@@ -147,12 +147,13 @@ export async function deleteItems(items) {
 /**
  * @param {StashList} list
  * @param {ReadonlyArray<Item>} items The list's items, deleted with it.
- * @returns {Promise<void>}
+ * @returns {Promise<void>} Resolves once the list, its items and all their pictures are gone.
  */
 export async function deleteList(list, items) {
   const database = await openDatabase();
   const transaction = database.transaction([LISTS, ITEMS, PHOTOS], 'readwrite');
   transaction.objectStore(LISTS).delete(list.id);
+  if (list.coverPhotoId) transaction.objectStore(PHOTOS).delete(list.coverPhotoId);
   for (const item of items) {
     transaction.objectStore(ITEMS).delete(item.id);
     if (item.photoId) transaction.objectStore(PHOTOS).delete(item.photoId);

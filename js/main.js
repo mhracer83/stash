@@ -6,13 +6,14 @@
 import { isBackupDue } from './domain/backup.js';
 import { isSortKey, searchItems, SORT_OPTIONS, sortItems } from './domain/catalog.js';
 import { formatBytes, formatShortDate, plural } from './domain/format.js';
-import { adoptOrphans, createList, groupByList, renameList, sortLists } from './domain/lists.js';
+import { adoptOrphans, createList, groupByList, renameList, setListCover, sortLists } from './domain/lists.js';
 import { createBackupActions, lastBackupOf } from './ui/backupActions.js';
 import { deleteItems, deleteList, loadCatalog, requestPersistentStorage, saveChanges, storageUsedBytes } from './ui/database.js';
 import { getButton, getElement, getInput, getSelect, setSelectOptions } from './ui/dom.js';
 import { createItemEditor } from './ui/itemEditor.js';
 import { appName, setupPersonalize } from './ui/personalize.js';
 import { onCardOpen, renderItemCards, renderListCards } from './ui/itemList.js';
+import { createListCoverDialog } from './ui/listCoverDialog.js';
 import { createListDialog } from './ui/listDialog.js';
 import { forgetThumbnails } from './ui/photos.js';
 import { printList } from './ui/printView.js';
@@ -48,6 +49,7 @@ const el = {
   printButton: getButton('print-list'),
   backupList: getButton('backup-list'),
   renameButton: getButton('rename-list'),
+  coverButton: getButton('list-cover'),
   deleteListButton: getButton('delete-list'),
   toolbar: getElement('list-toolbar'),
   search: getInput('search'),
@@ -168,6 +170,18 @@ const listDialog = createListDialog({
   },
 });
 
+const coverDialog = createListCoverDialog({
+  onSave: async (list, { coverPhotoId, addedPhoto, removedPhotoId }) => {
+    await saveChanges({
+      lists: [setListCover(list, coverPhotoId, new Date())],
+      addedPhotos: addedPhoto ? [addedPhoto] : [],
+      removedPhotoIds: removedPhotoId ? [removedPhotoId] : [],
+    });
+    if (removedPhotoId) forgetThumbnails([removedPhotoId]);
+    await reload();
+  },
+});
+
 const editor = createItemEditor({
   onSave: async (item, addedPhoto, removedPhotoId) => {
     await saveChanges({ items: [item], addedPhotos: addedPhoto ? [addedPhoto] : [], removedPhotoIds: removedPhotoId ? [removedPhotoId] : [] });
@@ -206,6 +220,10 @@ el.renameButton.addEventListener('click', () => {
   const list = currentList();
   if (list) listDialog.openRename(list);
 });
+el.coverButton.addEventListener('click', () => {
+  const list = currentList();
+  if (list) coverDialog.open(list, itemsOf(list.id));
+});
 el.deleteListButton.addEventListener('click', async () => {
   const list = currentList();
   if (!list) return;
@@ -214,7 +232,7 @@ el.deleteListButton.addEventListener('click', async () => {
   if (!window.confirm(`Delete “${list.name}”${warning}? This can’t be undone. If you might want it back, save a backup first.`)) return;
   try {
     await deleteList(list, items);
-    forgetThumbnails(items.flatMap((item) => (item.photoId ? [item.photoId] : [])));
+    forgetThumbnails([list.coverPhotoId, ...items.map((item) => item.photoId)].filter((id) => id !== null));
     location.hash = '';
     await reload();
   } catch (error) {
