@@ -5,7 +5,7 @@
  * and never touch the network.
  */
 
-const CACHE_NAME = 'stash-app-v6';
+const CACHE_NAME = 'stash-app-v7';
 // Every file the app needs to start. tests/appFiles.test.js checks this list is complete.
 const APP_FILES = [
   './',

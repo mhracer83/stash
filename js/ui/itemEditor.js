@@ -118,7 +118,7 @@ export function createItemEditor(callbacks) {
     photo = item?.photoId ? { id: item.photoId, record: null, previewUrl: null } : null;
     photoPending = false;
     busy = false;
-    title.textContent = item ? 'Edit item' : 'Add item';
+    title.textContent = item ? 'Edit Item' : 'Add Item';
     deleteButton.hidden = !item;
     const shown = item ?? NEW_ITEM_FIELDS;
     fields.name.value = shown.name;
