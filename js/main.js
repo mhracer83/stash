@@ -17,7 +17,7 @@ import { onCardOpen, renderItemCards, renderListCards } from './ui/itemList.js';
 import { createListCoverDialog } from './ui/listCoverDialog.js';
 import { createListDialog } from './ui/listDialog.js';
 import { forgetThumbnails } from './ui/photos.js';
-import { isPrintBlocked, makePrintoutPdf } from './ui/printPdf.js';
+import { makePrintoutPdf, shouldPrintAsPdf } from './ui/printPdf.js';
 import { printList } from './ui/printView.js';
 
 /** @typedef {import('./domain/items.js').Item} Item */
@@ -245,8 +245,8 @@ el.deleteListButton.addEventListener('click', async () => {
   }
 });
 /**
- * Home Screen apps on iPhone and iPad can't print a page, so the printout goes to the share
- * sheet as a PDF, which offers Print.
+ * iPhone and iPad can't print the page cleanly (or at all, from the Home Screen), so the
+ * printout goes to the share sheet as a PDF, which offers Print.
  * @param {StashList} list
  */
 async function sharePrintout(list) {
@@ -261,7 +261,7 @@ el.printButton.addEventListener('click', async () => {
   if (!list) return;
   el.printButton.disabled = true;
   try {
-    if (isPrintBlocked()) await sharePrintout(list);
+    if (shouldPrintAsPdf()) await sharePrintout(list);
     else await printList(list, itemsOf(list.id));
   } catch (error) {
     console.error('Could not print', error);

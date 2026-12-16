@@ -1,14 +1,15 @@
 // @ts-check
 /**
- * The printout as a PDF, for the Home Screen app on iPhone and iPad, where the browser ignores
- * printing. The share sheet it's handed to offers Print, as well as Save to Files and Mail.
+ * The printout as a PDF, for iPhone and iPad: the Home Screen app can't print a page at all,
+ * and Safari stamps the page's address and date on every printed page. The share sheet the
+ * PDF is handed to offers Print, as well as Save to Files and Mail.
  */
 import { sortItems } from '../domain/catalog.js';
 import { formatShortDate } from '../domain/format.js';
 import { readJpegInfo, writePdf } from '../domain/pdf.js';
 import { layoutPrintout, namePrintoutFile } from '../domain/printLayout.js';
 import { loadPhoto } from './database.js';
-import { isIosHomeScreenApp } from './files.js';
+import { isIosDevice } from './files.js';
 
 /** @typedef {import('../domain/items.js').Item} Item */
 /** @typedef {import('../domain/lists.js').StashList} StashList */
@@ -16,8 +17,8 @@ import { isIosHomeScreenApp } from './files.js';
 
 const PDF_TYPE = 'application/pdf';
 
-/** @returns {boolean} Whether printing the page does nothing here: in Home Screen apps on iPhone and iPad. */
-export const isPrintBlocked = isIosHomeScreenApp;
+/** @returns {boolean} Whether to print through a PDF instead of the page: on iPhone and iPad. */
+export const shouldPrintAsPdf = isIosDevice;
 
 /**
  * @param {string} photoId

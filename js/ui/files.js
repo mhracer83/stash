@@ -11,10 +11,10 @@ const TOUCH_QUERY = '(pointer: coarse)';
 const DOWNLOAD_URL_LIFETIME_MS = 60_000;
 
 /**
- * @returns {boolean} Whether this is a Home Screen app on iPhone or iPad. Only iOS has
- *   navigator.standalone, and it's true there even with a trackpad attached.
+ * @returns {boolean} Whether this is Safari or a Home Screen app on iPhone or iPad, even with a
+ *   trackpad attached. Macs have navigator.standalone too, but no touch screen.
  */
-export const isIosHomeScreenApp = () => 'standalone' in navigator && navigator.standalone === true;
+export const isIosDevice = () => 'standalone' in navigator && navigator.maxTouchPoints > 1;
 
 /** @param {File} file */
 function download(file) {
@@ -30,10 +30,10 @@ function download(file) {
 
 /**
  * @param {File} file
- * @returns {boolean} Whether to use the share sheet: on phones, tablets and iOS Home Screen apps, when it takes files.
+ * @returns {boolean} Whether to use the share sheet: on phones and tablets (iPads with a trackpad too), when it takes files.
  */
 function canUseShareSheet(file) {
-  const prefersShareSheet = window.matchMedia(TOUCH_QUERY).matches || isIosHomeScreenApp();
+  const prefersShareSheet = window.matchMedia(TOUCH_QUERY).matches || isIosDevice();
   return prefersShareSheet && Boolean(navigator.canShare?.({ files: [file] }));
 }
 
