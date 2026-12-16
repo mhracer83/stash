@@ -111,6 +111,20 @@ export function parseBackup(text) {
 const isNewer = (incoming, existing) => Date.parse(incoming.updatedAt) > Date.parse(existing.updatedAt);
 
 /**
+ * @param {StashList} incoming From the backup, and newer than the device's copy.
+ * @param {StashList | null} existing
+ * @param {ReadonlySet<string>} backupPhotoIds
+ * @returns {ListWrite}
+ */
+function planListWrite(incoming, existing, backupPhotoIds) {
+  const oldCover = existing?.coverPhotoId ?? null;
+  // A picture the file doesn't carry can't replace the one here, so this device's is kept.
+  const isCoverMissing = incoming.coverPhotoId !== null && !backupPhotoIds.has(incoming.coverPhotoId);
+  const list = isCoverMissing ? { ...incoming, coverPhotoId: oldCover } : incoming;
+  return { list, removedPhotoId: oldCover && oldCover !== list.coverPhotoId ? oldCover : null };
+}
+
+/**
  * Works out what restoring a backup changes. Lists and items missing from this device are
  * added; ones edited more recently in the backup replace this device's copy; nothing is deleted.
  * @param {{ lists: ReadonlyArray<StashList>, items: ReadonlyArray<Item> }} current
@@ -121,17 +135,10 @@ export function planImport(current, backup) {
   const listsById = new Map(current.lists.map((list) => [list.id, list]));
   const itemsById = new Map(current.items.map((item) => [item.id, item]));
   const backupPhotoIds = new Set(backup.photos.map((photo) => photo.id));
-  /** @type {ListWrite[]} */
-  const listWrites = [];
-  for (const incoming of backup.lists) {
+  const listWrites = backup.lists.flatMap((incoming) => {
     const existing = listsById.get(incoming.id);
-    if (existing && !isNewer(incoming, existing)) continue;
-    const oldCover = existing?.coverPhotoId ?? null;
-    // A picture the file doesn't carry can't replace the one here, so this device's is kept.
-    const isCoverMissing = incoming.coverPhotoId !== null && !backupPhotoIds.has(incoming.coverPhotoId);
-    const list = isCoverMissing ? { ...incoming, coverPhotoId: oldCover } : incoming;
-    listWrites.push({ list, removedPhotoId: oldCover && oldCover !== list.coverPhotoId ? oldCover : null });
-  }
+    return !existing || isNewer(incoming, existing) ? [planListWrite(incoming, existing ?? null, backupPhotoIds)] : [];
+  });
   /** @type {ItemWrite[]} */
   const itemWrites = [];
   let unchangedItems = 0;
