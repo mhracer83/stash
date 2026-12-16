@@ -8,15 +8,16 @@ import { formatBytes, plural } from '../domain/format.js';
 import { isPlainObject } from '../domain/items.js';
 import { base64ToBlob, blobToBase64 } from '../domain/photoData.js';
 import { loadAllPhotos, loadCatalog, saveChanges } from './database.js';
-import { getButton, getDialog, getElement } from './dom.js';
-import { saveFile } from './files.js';
 import { appName } from './personalize.js';
 
 /** @typedef {import('../domain/lists.js').StashList} StashList */
+/** @typedef {import('../domain/items.js').Item} Item */
 /** @typedef {import('../domain/backup.js').EncodedPhoto} EncodedPhoto */
 /** @typedef {import('./database.js').PhotoRecord} PhotoRecord */
+/** @typedef {import('./fileDelivery.js').DeliverFile} DeliverFile */
 
 const BACKUP_DATES_KEY = 'stash.backupDates';
+const BACKUP_READY = Object.freeze({ title: 'Your backup is ready', action: 'Save file' });
 
 /** @returns {Record<string, string>} When each list was last backed up, by list id. */
 function readBackupDates() {
@@ -72,38 +73,28 @@ const encodePhoto = async (photo) => ({
 const decodePhoto = (photo) => ({ id: photo.id, full: base64ToBlob(photo.data, photo.type), thumb: base64ToBlob(photo.thumb, photo.thumbType) });
 
 /**
- * Saves a file, asking for one more tap through a small dialog when the browser insists.
- * @returns {(file: File) => Promise<boolean>} Resolves true once the file was handed over.
+ * Saves one restored list or item along with its picture.
+ * @param {{ lists?: StashList[], items?: Item[] }} record
+ * @param {string | null} photoId The picture it shows.
+ * @param {string | null} removedPhotoId The picture it no longer shows.
+ * @param {ReadonlyMap<string, EncodedPhoto>} photosById From the backup.
+ * @returns {Promise<string[]>} The pictures added or removed.
  */
-function createFileDeliverer() {
-  const dialog = getDialog('file-ready');
-  const name = getElement('file-ready-name');
-  const saveButton = getButton('file-ready-save');
-  /** @type {{ file: File, resolve: (saved: boolean) => void } | null} */
-  let waiting = null;
+async function saveWithPhoto(record, photoId, removedPhotoId, photosById) {
+  const photo = photoId ? photosById.get(photoId) : undefined;
+  await saveChanges({ ...record, addedPhotos: photo ? [decodePhoto(photo)] : [], removedPhotoIds: removedPhotoId ? [removedPhotoId] : [] });
+  return [photo?.id ?? null, removedPhotoId].filter((id) => id !== null);
+}
 
-  saveButton.addEventListener('click', async () => {
-    if (!waiting) return;
-    const { file, resolve } = waiting;
-    waiting = null;
-    dialog.close();
-    resolve((await saveFile(file, true)) !== 'cancelled');
-  });
-  dialog.addEventListener('close', () => {
-    waiting?.resolve(false);
-    waiting = null;
-  });
-  getButton('file-ready-cancel').addEventListener('click', () => dialog.close());
-
-  return async (file) => {
-    const result = await saveFile(file);
-    if (result !== 'needs-tap') return result !== 'cancelled';
-    name.textContent = file.name;
-    dialog.showModal();
-    return new Promise((resolve) => {
-      waiting = { file, resolve };
-    });
-  };
+/**
+ * @param {import('../domain/backup.js').ImportPlan} plan
+ * @returns {string} e.g. "Restored: 1 new list; 3 new items, 1 updated, 0 already up to date."
+ */
+function describeRestore(plan) {
+  const added = plan.itemWrites.filter((write) => write.isNew).length;
+  const updated = plan.itemWrites.length - added;
+  const lists = plan.newLists ? `${plural(plan.newLists, 'new list')}; ` : '';
+  return `Restored: ${lists}${added} new ${added === 1 ? 'item' : 'items'}, ${updated} updated, ${plan.unchangedItems} already up to date.`;
 }
 
 /**
@@ -113,13 +104,13 @@ function createFileDeliverer() {
 const isOutOfSpace = (error) => error instanceof Error && error.name === 'QuotaExceededError';
 
 /**
+ * @param {DeliverFile} deliverFile
  * @returns {{
  *   backUp: (lists: ReadonlyArray<StashList>, isAll: boolean) => Promise<string>,
  *   restore: (file: File) => Promise<{ message: string, changedPhotoIds: string[] }>,
  * }} Both resolve to a message for the person, and reject with one as the error's message.
  */
-export function createBackupActions() {
-  const deliver = createFileDeliverer();
+export function createBackupActions(deliverFile) {
 
   return {
     async backUp(lists, isAll) {
@@ -132,13 +123,13 @@ export function createBackupActions() {
         const now = new Date();
         const text = serializeBackup({ lists: [...lists], items, photos: encoded }, now);
         const file = new File([text], nameBackupFile(now, isAll ? null : (lists[0]?.name ?? null)), { type: 'application/json' });
-        if (!(await deliver(file))) return 'Backup not saved.';
+        if (!(await deliverFile(file, BACKUP_READY))) return 'Backup not saved.';
         recordBackup([...listIds], now);
         const what = isAll ? `${plural(lists.length, 'list')}, ${plural(items.length, 'item')}` : plural(items.length, 'item');
         return `Backup saved (${what}, ${formatBytes(file.size)}). Keep the file somewhere other than this device, like iCloud Drive or email.`;
       } catch (error) {
         console.error('Backup failed', error);
-        throw new Error('Couldn’t make the backup. Please try again.');
+        throw new Error('Couldn’t make the backup. Please try again.', { cause: error });
       }
     },
 
@@ -159,29 +150,17 @@ export function createBackupActions() {
         const changedPhotoIds = [];
         // One list or item at a time keeps memory low with many pictures, and keeps what's done if space runs out.
         for (const { list, removedPhotoId } of plan.listWrites) {
-          const photo = list.coverPhotoId ? photosById.get(list.coverPhotoId) : undefined;
-          await saveChanges({ lists: [list], addedPhotos: photo ? [decodePhoto(photo)] : [], removedPhotoIds: removedPhotoId ? [removedPhotoId] : [] });
-          if (photo) changedPhotoIds.push(photo.id);
-          if (removedPhotoId) changedPhotoIds.push(removedPhotoId);
+          changedPhotoIds.push(...(await saveWithPhoto({ lists: [list] }, list.coverPhotoId, removedPhotoId, photosById)));
         }
         for (const { item, removedPhotoId } of plan.itemWrites) {
-          const photo = item.photoId ? photosById.get(item.photoId) : undefined;
-          await saveChanges({ items: [item], addedPhotos: photo ? [decodePhoto(photo)] : [], removedPhotoIds: removedPhotoId ? [removedPhotoId] : [] });
-          if (item.photoId) changedPhotoIds.push(item.photoId);
-          if (removedPhotoId) changedPhotoIds.push(removedPhotoId);
+          changedPhotoIds.push(...(await saveWithPhoto({ items: [item] }, item.photoId, removedPhotoId, photosById)));
         }
-        const added = plan.itemWrites.filter((write) => write.isNew).length;
-        const updated = plan.itemWrites.length - added;
-        const lists = plan.newLists ? `${plural(plan.newLists, 'new list')}; ` : '';
-        return {
-          message: `Restored: ${lists}${added} new ${added === 1 ? 'item' : 'items'}, ${updated} updated, ${plan.unchangedItems} already up to date.`,
-          changedPhotoIds,
-        };
+        return { message: describeRestore(plan), changedPhotoIds };
       } catch (error) {
         console.error('Restore failed', error);
         throw new Error(isOutOfSpace(error)
           ? 'This device ran out of room while restoring. Some items may not have been added.'
-          : 'Couldn’t finish restoring. Items restored so far have been kept; try again to finish.');
+          : 'Couldn’t finish restoring. Items restored so far have been kept; try again to finish.', { cause: error });
       }
     },
   };

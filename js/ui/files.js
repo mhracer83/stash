@@ -7,6 +7,14 @@
 /** @typedef {'shared' | 'downloaded' | 'cancelled' | 'needs-tap'} SaveResult */
 
 const TOUCH_QUERY = '(pointer: coarse)';
+// Time for the browser to start reading a downloaded file before its URL is released.
+const DOWNLOAD_URL_LIFETIME_MS = 60_000;
+
+/**
+ * @returns {boolean} Whether this is a Home Screen app on iPhone or iPad. Only iOS has
+ *   navigator.standalone, and it's true there even with a trackpad attached.
+ */
+export const isIosHomeScreenApp = () => 'standalone' in navigator && navigator.standalone === true;
 
 /** @param {File} file */
 function download(file) {
@@ -17,8 +25,16 @@ function download(file) {
   document.body.append(link);
   link.click();
   link.remove();
-  // Give the browser time to start reading the file before it's released.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+}
+
+/**
+ * @param {File} file
+ * @returns {boolean} Whether to use the share sheet: on phones, tablets and iOS Home Screen apps, when it takes files.
+ */
+function canUseShareSheet(file) {
+  const prefersShareSheet = window.matchMedia(TOUCH_QUERY).matches || isIosHomeScreenApp();
+  return prefersShareSheet && Boolean(navigator.canShare?.({ files: [file] }));
 }
 
 /**
@@ -28,8 +44,7 @@ function download(file) {
  *   opens the share sheet (preparing the file took too long); call again from a button.
  */
 export async function saveFile(file, isDirectTap = false) {
-  const canShare = window.matchMedia(TOUCH_QUERY).matches && navigator.canShare?.({ files: [file] });
-  if (canShare) {
+  if (canUseShareSheet(file)) {
     try {
       await navigator.share({ files: [file] });
       return 'shared';

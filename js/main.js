@@ -10,12 +10,14 @@ import { adoptOrphans, createList, groupByList, renameList, setListCover, sortLi
 import { createBackupActions, lastBackupOf } from './ui/backupActions.js';
 import { deleteItems, deleteList, loadCatalog, requestPersistentStorage, saveChanges, storageUsedBytes } from './ui/database.js';
 import { getButton, getElement, getInput, getSelect, setSelectOptions } from './ui/dom.js';
+import { createFileDeliverer } from './ui/fileDelivery.js';
 import { createItemEditor } from './ui/itemEditor.js';
 import { appName, setupPersonalize } from './ui/personalize.js';
 import { onCardOpen, renderItemCards, renderListCards } from './ui/itemList.js';
 import { createListCoverDialog } from './ui/listCoverDialog.js';
 import { createListDialog } from './ui/listDialog.js';
 import { forgetThumbnails } from './ui/photos.js';
+import { isPrintBlocked, makePrintoutPdf } from './ui/printPdf.js';
 import { printList } from './ui/printView.js';
 
 /** @typedef {import('./domain/items.js').Item} Item */
@@ -23,6 +25,7 @@ import { printList } from './ui/printView.js';
 
 const SORT_KEY_STORAGE = 'stash.sort';
 const LIST_ROUTE = /^#list\/(.+)$/;
+const PRINTOUT_READY = Object.freeze({ title: 'Your printout is ready', action: 'Print or share' });
 
 const el = {
   title: getElement('page-title'),
@@ -151,7 +154,8 @@ function openList(listId) {
 
 setupPersonalize({ onChange: render });
 
-const backups = createBackupActions();
+const deliverFile = createFileDeliverer();
+const backups = createBackupActions(deliverFile);
 
 const listDialog = createListDialog({
   getLists: () => state.lists,
@@ -240,12 +244,25 @@ el.deleteListButton.addEventListener('click', async () => {
     setStatus(el.listStatus, 'Couldn’t delete the list. Please try again.', true);
   }
 });
+/**
+ * Home Screen apps on iPhone and iPad can't print a page, so the printout goes to the share
+ * sheet as a PDF, which offers Print.
+ * @param {StashList} list
+ */
+async function sharePrintout(list) {
+  setStatus(el.listStatus, 'Preparing printout…');
+  const file = await makePrintoutPdf(list, itemsOf(list.id), appName());
+  const isShared = await deliverFile(file, PRINTOUT_READY);
+  setStatus(el.listStatus, isShared ? '' : 'Printout not shared.');
+}
+
 el.printButton.addEventListener('click', async () => {
   const list = currentList();
   if (!list) return;
   el.printButton.disabled = true;
   try {
-    await printList(list, itemsOf(list.id));
+    if (isPrintBlocked()) await sharePrintout(list);
+    else await printList(list, itemsOf(list.id));
   } catch (error) {
     console.error('Could not print', error);
     setStatus(el.listStatus, 'Couldn’t open printing on this device.', true);

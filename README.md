@@ -7,7 +7,7 @@ Lists of the things you own, with pictures, as a Home Screen app. Make as many s
 - **Stash lists:** create, rename and delete them; each list's home-screen picture either rotates through its items' pictures or stays on one picture you choose
 - **Items:** name, description, serial number, quantity (with a Case, Box, Rounds or Each label), notes and a picture (taken on the spot or picked from your library, shrunk to about 1600 px to save space); search within a list
 - **Back up** one list or all of them to a file through the share sheet (Files, iCloud Drive, AirDrop, email), and **restore** from that file if the app's data is ever cleared, or to move to a new phone. Restoring adds what's missing and updates what changed; it never deletes anything.
-- **Print** a list as a table with pictures, serial numbers, quantities and notes, or save it as a PDF from the print screen
+- **Print** a list as a table with pictures, serial numbers, quantities and notes, or save it as a PDF from the print screen. In the Home Screen app on iPhone and iPad, where pages can't print, Print makes a PDF and opens the share sheet, which has Print, Save to Files and Mail
 - **Personalize** the app's name and Home Screen picture on each device, using your own photo (cropped and saved on the device only, never uploaded)
 - Reminds you when a list hasn't been backed up in 30 days
 - Works offline once it's been opened; light and dark mode
@@ -50,7 +50,7 @@ Settings → Pages → Source: **Deploy from a branch**, branch `main`, folder `
 
 | Path | Role |
 | --- | --- |
-| `js/domain/` | Pure logic: lists, items, quantities, search and sort, backup format and merge, formatting, picture sizing. No DOM. |
+| `js/domain/` | Pure logic: lists, items, quantities, search and sort, the PDF printout (layout and a small PDF writer), backup format and merge, formatting, picture sizing. No DOM. |
 | `js/ui/` | IndexedDB storage, picture processing, cards (with rotating list pictures), the list, list-picture and item dialogs, backup and restore, the printout, file saving. |
 | `js/main.js` | Wires them together; two screens, home (`#`) and one list (`#list/<id>`). |
 | `js/theme.js` | Light/dark toggle, applied before first paint. |
